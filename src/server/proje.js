@@ -211,6 +211,10 @@ export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev
   }
 
   const dark = !!config.darkrib;
+  // kendi barındırılan yazı tipi: gövde ağırlığını önden yükle (düzen kayması olmasın)
+  const font = dark && typeof config.darkrib === 'object' && config.darkrib.font?.yol ? config.darkrib.font : null;
+  const fontPreload = font ? [400, 600].filter((w) => (font.agirliklar || [400, 500, 600, 700]).includes(w))
+    .map((w) => `<link rel="preload" href="${escHtml(`${font.yol}-${w}-latin.woff2`)}" as="font" type="font/woff2" crossorigin>`).join('') : '';
   const html = `<!doctype html>
 <html lang="${escHtml(config.dil || 'tr')}">
 <head>
@@ -221,6 +225,7 @@ export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev
 ${dark ? '<meta name="color-scheme" content="dark">\n<meta name="theme-color" content="#000000">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">' : ''}
 ${config.aciklama ? `<meta name="description" content="${escHtml(config.aciklama)}">` : ''}
 <link rel="icon" href="${escHtml(config.ikon || 'data:,')}">
+${fontPreload}
 ${cssHref ? `<link rel="stylesheet" href="${escHtml(cssHref)}">` : ''}
 ${preload.map((p) => `<link rel="modulepreload" href="${escHtml(p)}">`).join('\n')}
 ${styles}

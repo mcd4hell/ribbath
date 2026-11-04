@@ -42,7 +42,7 @@ npm run dev            # http://localhost:3000 (ornek/ projesi)
 ## Proje yapısı / Project layout
 
 ```
-rib.config.js         ayarlar: { baslik, aciklama, dil, darkrib: true | { tint } }
+rib.config.js         ayarlar: { baslik, aciklama, dil, darkrib: true | { tint, font } }
 sayfalar/
   _duzen.rib          tüm sayfaları saran düzen (<slot/>) / layout
   index.rib           /

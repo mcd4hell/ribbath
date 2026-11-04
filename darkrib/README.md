@@ -20,6 +20,30 @@ const css = olustur(tara(htmlMetni), { tint: '#30D158' });
 
 Ribbath içinde: `rib.config.js` → `darkrib: true` (ya da `{ tint: '#FF9F0A' }`).
 
+## Liquid Glass
+
+Gezinme ve kontrol katmanı Apple'ın Liquid Glass görünümündedir: yüzen cam sekme çubuğu, cam düğmeler,
+cam başparmaklı anahtar ve kaydırıcı, cam sayfa ve uyarı. İçerik (liste, hücre, kart) okunaklılık için düz kalır.
+*The navigation and controls layer uses Liquid Glass; content stays solid for legibility.*
+
+| Sınıf | |
+|---|---|
+| `glass` `glass-thin` `glass-thick` `glass-clear` `glass-tinted` | cam yüzey: bulanıklık + doygunluk + parlama + kenar ışığı / glass surface |
+| `ios-btn-glass` | cam düğme / glass button |
+
+`--dr-glass-fill`, `--dr-glass-sheen`, `--dr-glass-blur`, `--dr-glass-edge` değişkenleriyle temalanır.
+`prefers-reduced-transparency` açıkken cam opak olur. *Becomes opaque under reduced transparency.*
+
+## Yazı tipi / Font
+
+```js
+olustur(siniflar, { font: { ad: 'Poppins', yol: '/fonts/poppins', agirliklar: [400, 500, 600, 700] } });
+```
+
+`/fonts/poppins-<ağırlık>-latin.woff2` ve `-latin-ext.woff2` için `@font-face` üretir (Türkçe karakterler latin-ext'te),
+`font-sans` / `font-display`'i bu aileye çevirir ve SF için ayarlı harf aralıklarını `harfAraligi` (varsayılan 0.35) ile ölçekler.
+*Emits self-hosted `@font-face` rules and scales SF-tuned tracking for wider faces.*
+
 ## Tailwind ile aynı / Same as Tailwind
 
 Düzen, flex/grid, boşluk, boyut, yazı, renk, kenarlık, köşe, gölge, opaklık, filtre, geçiş, dönüşüm…

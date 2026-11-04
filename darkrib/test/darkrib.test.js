@@ -50,7 +50,7 @@ test('keyfi değerler', () => {
 });
 test('iOS eklemeleri: yazı stilleri, güvenli alan, malzeme, köşe', () => {
   const c = css('text-headline text-large-title p-safe pb-safe material-chrome rounded-ios tint-orange');
-  icerir(c, 'font-size:1.0625rem;line-height:1.375rem;letter-spacing:-0.024em;font-weight:600');
+  icerir(c, 'font-size:1.0625rem;line-height:1.375rem;letter-spacing:calc(-0.024em * var(--dr-ls));font-weight:600');
   icerir(c, 'padding-bottom:env(safe-area-inset-bottom)');
   icerir(c, 'backdrop-filter:blur(20px) saturate(180%)');
   icerir(c, '@supports (corner-shape: squircle)');
@@ -67,6 +67,18 @@ test('bileşenler yalnızca kullanılınca eklenir', () => {
   const a = olustur('ios-btn', { preflight: false });
   icerir(a, '.ios-btn{');
   if (a.includes('.ios-switch{')) throw new Error('kullanılmayan bileşen eklendi');
+});
+test('Liquid Glass ve yazı tipi', () => {
+  const c = css('glass glass-thin glass-tinted font-sans');
+  icerir(c, '.glass{background:var(--dr-glass-sheen),var(--dr-glass-fill);-webkit-backdrop-filter:var(--dr-glass-blur)');
+  icerir(c, '.glass-tinted{background:var(--dr-glass-sheen),color-mix(in srgb,var(--dr-tint) 34%,transparent)');
+  icerir(c, '.font-sans{font-family:var(--dr-font-sans)}');
+  const f = olustur('p-4', { preflight: false, font: { ad: 'Poppins', yol: '/fonts/poppins', agirliklar: [400, 600] } });
+  icerir(f, '@font-face{font-family:"Poppins";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/poppins-600-latin-ext.woff2)');
+  icerir(f, '--dr-font-sans:"Poppins",');
+  icerir(f, '--dr-ls:0.35');
+  if ((f.match(/@font-face/g) || []).length !== 4) throw new Error('4 @font-face bekleniyordu');
+  if (olustur('p-4', { preflight: false }).includes('@font-face')) throw new Error('font yokken @font-face üretildi');
 });
 test('küçültme', () => {
   const k = kucult(olustur('flex ios-list ios-cell'));

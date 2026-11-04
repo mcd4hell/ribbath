@@ -1,5 +1,5 @@
 <script>
-  // Tüm sayfaları saran düzen. Telefonda iOS sekme çubuğu, geniş ekranda üst çubuk.
+  // Tüm sayfaları saran düzen. Telefonda yüzen cam sekme çubuğu, geniş ekranda cam üst çubuk.
   import { konum } from 'ribbath/router';
   import { kalan } from '../lib/isler.js';
   import Ikon from '../bilesenler/Ikon.rib';
@@ -13,19 +13,19 @@
   const aktif = (yol, k) => (k ? (yol === '/' ? k.pathname === '/' : k.pathname.startsWith(yol)) : false);
 </script>
 
-<header class="ios-nav hidden md:grid">
-  <a href="/" class="flex min-h-11 items-center gap-2 font-semibold">
-    <span class="grid size-7 place-items-center rounded-ios bg-tint text-white"><Ikon ad="simsek" boyut={16} kalinlik={2} /></span>
+<header class="sticky top-3 z-40 mx-auto mt-3 hidden w-[calc(100%-2rem)] max-w-2xl items-center justify-between rounded-full p-1.5 pl-2 glass md:flex">
+  <a href="/" class="flex min-h-11 items-center gap-2.5 rounded-full pl-1 pr-3 font-semibold">
+    <span class="grid size-8 place-items-center rounded-full bg-tint text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35)]"><Ikon ad="simsek" boyut={16} kalinlik={2} /></span>
     Ribbath
   </a>
-  <nav class="ios-nav-action gap-1">
+  <nav class="flex items-center gap-1">
     {#each sekmeler as s (s.yol)}
-      <a href={s.yol} class="rounded-full px-3 py-1.5 text-subheadline text-label-2 transition-colors hover:text-label aria-current:bg-fill-3 aria-current:text-label" aria-current={aktif(s.yol, $konum) ? 'page' : null}>{s.ad}</a>
+      <a href={s.yol} class="flex min-h-11 items-center rounded-full px-4 text-subheadline text-label-2 transition-colors hover:text-label aria-current:bg-white/10 aria-current:text-label aria-current:shadow-[inset_0_1px_0_rgba(255,255,255,.12)]" aria-current={aktif(s.yol, $konum) ? 'page' : null}>{s.ad}</a>
     {/each}
   </nav>
 </header>
 
-<main class="mx-auto max-w-2xl pb-28 pt-safe md:pb-16 md:pt-0">
+<main class="mx-auto max-w-2xl pb-32 pt-safe md:pb-16 md:pt-6">
   <slot />
 </main>
 

@@ -4,7 +4,7 @@ import {
   sistemRenkleri, gri, takmaAdlar, anlamsal, tonKarisimi, yaziBoyutlari, iosYaziStilleri, fontlar,
   kalinliklar, kesmeNoktalari, koseler, golgeler, maksGenislik, egriler,
 } from './tema.js';
-import { preflight, bilesenler, degiskenler } from './ios.js';
+import { preflight, bilesenler, degiskenler, fontYuzleri } from './ios.js';
 
 export * as tema from './tema.js';
 
@@ -184,14 +184,14 @@ r(/^max-w-(.+)$/, (m) => { const v = maksGenislik[m[1]] ?? boyut(m[1]); return v
 r(/^aspect-(.+)$/, (m) => ({ auto: 'aspect-ratio:auto', square: 'aspect-ratio:1 / 1', video: 'aspect-ratio:16 / 9' }[m[1]] || (keyfi(m[1]) ? `aspect-ratio:${keyfi(m[1])}` : /^\d+\/\d+$/.test(m[1]) ? `aspect-ratio:${m[1].replace('/', ' / ')}` : null)));
 
 // Yazı
-for (const [a, f] of Object.entries(fontlar)) s(`font-${a}`, `font-family:${f}`);
+for (const [a, f] of Object.entries(fontlar)) s(`font-${a}`, `font-family:${a === 'sans' || a === 'display' ? `var(--dr-font-${a})` : f}`);
 for (const [a, w] of Object.entries(kalinliklar)) s(`font-${a}`, `font-weight:${w}`);
 r(/^text-(.+)$/, (m) => {
   const v = m[1];
   if (v in yaziBoyutlari) return `font-size:${yaziBoyutlari[v][0]};line-height:${yaziBoyutlari[v][1]}`;
   if (v in iosYaziStilleri) {
     const [fs, lh, ls, fw] = iosYaziStilleri[v];
-    return `font-size:${fs};line-height:${lh};letter-spacing:${ls};font-weight:${fw}${v === 'large-title' || v.startsWith('title') ? `;font-family:${fontlar.display}` : ''}`;
+    return `font-size:${fs};line-height:${lh};letter-spacing:${ls === '0' ? 0 : `calc(${ls} * var(--dr-ls))`};font-weight:${fw}${v === 'large-title' || v.startsWith('title') ? ';font-family:var(--dr-font-display)' : ''}`;
   }
   if (['left', 'center', 'right', 'justify', 'start', 'end'].includes(v)) return `text-align:${v}`;
   if (['wrap', 'nowrap', 'balance', 'pretty'].includes(v)) return `text-wrap:${v}`;
@@ -319,6 +319,13 @@ r(/^material-(ultrathin|thin|regular|thick|chrome)$/, (m) => {
   const [bg, b, sat] = MALZEME[m[1]];
   return `background-color:${bg};-webkit-backdrop-filter:blur(${b}px) saturate(${sat}%);backdrop-filter:blur(${b}px) saturate(${sat}%)`;
 });
+// Liquid Glass: gezinme ve kontrol katmanı için cam yüzeyler
+const CAM_DOLGU = { '': 'var(--dr-glass-fill)', thin: 'rgba(58,58,64,.2)', thick: 'rgba(44,44,48,.62)', clear: 'rgba(255,255,255,.04)' };
+r(/^glass(?:-(thin|thick|clear|tinted))?$/, (m) => {
+  const dolgu = m[1] === 'tinted' ? 'color-mix(in srgb,var(--dr-tint) 34%,transparent)' : CAM_DOLGU[m[1] ?? ''];
+  const blur = m[1] === 'clear' ? 'blur(6px) saturate(170%) brightness(1.1)' : 'var(--dr-glass-blur)';
+  return `background:var(--dr-glass-sheen),${dolgu};-webkit-backdrop-filter:${blur};backdrop-filter:${blur};box-shadow:var(--dr-glass-edge)`;
+});
 
 // Geçiş ve hareket
 r(/^transition(?:-(all|colors|opacity|shadow|transform|none))?$/, (m) => {
@@ -444,11 +451,11 @@ function sinifCss(token) {
 /**
  * Sınıf adlarından CSS üretir.
  * @param {Iterable<string>|string} girdi sınıf kümesi ya da taranacak metin
- * @param {{ tint?: string, preflight?: boolean, bilesenler?: boolean }} secenekler
+ * @param {{ tint?: string, preflight?: boolean, bilesenler?: boolean, font?: { ad: string, yol?: string, agirliklar?: number[], altkumeler?: string[], harfAraligi?: number } }} secenekler
  */
-export function olustur(girdi, { tint = sistemRenkleri.blue, preflight: pf = true, bilesenler: bl = true } = {}) {
+export function olustur(girdi, { tint = sistemRenkleri.blue, preflight: pf = true, bilesenler: bl = true, font = null } = {}) {
   const siniflar = typeof girdi === 'string' ? tara(girdi) : new Set(girdi);
-  const parcalar = [degiskenler(tint)];
+  const parcalar = [fontYuzleri(font), degiskenler(tint, font)].filter(Boolean);
   if (pf) parcalar.push(preflight.trim());
   if (bl) {
     for (const [tetik, css] of bilesenler) if (tetik.some((t) => siniflar.has(t))) parcalar.push(css.trim());
