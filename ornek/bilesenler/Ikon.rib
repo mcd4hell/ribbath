@@ -1,0 +1,28 @@
+<script>
+  // Tek çizgi kalınlığında, SF Symbols ölçüsünde çizilmiş ikonlar.
+  export let ad = 'ev';
+  export let boyut = 24;
+  export let kalinlik = 1.8;
+
+  const YOLLAR = {
+    ev: 'M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.8H9.2v5.8H5A1.5 1.5 0 0 1 3.5 19z',
+    belge: 'M7 3.5h6.8l4.7 4.7V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM13.5 3.5v5h5M8.8 13h6.4M8.8 16.5h6.4',
+    izgara: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z',
+    bilgi: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 11v5.5M12 7.6v.1',
+    arti: 'M12 5.5v13M5.5 12h13',
+    eksi: 'M5.5 12h13',
+    cop: 'M4.5 7h15M10 10.5v6M14 10.5v6M6.5 7l.9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12M9.5 7V4.5h5V7',
+    simsek: 'M13.2 2.8 5 13.6h6.3l-.9 7.6 8.2-10.8h-6.3z',
+    sunucu: 'M4.5 4.5h15v6h-15zM4.5 13.5h15v6h-15zM8 7.5h.1M8 16.5h.1',
+    saat: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2',
+    firca: 'M14.5 4.5l5 5-7 7-5-5zM7.5 11.5l-2.4 2.4a3 3 0 0 0 0 4.2l.8.8a3 3 0 0 0 4.2 0l2.4-2.4',
+    kod: 'M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5',
+    tik: 'M5.5 12.5 10 17l8.5-9.5',
+    yol: 'M5 6.5h10.5L19 9.8l-3.5 3.2H5zM12 13v7.5M12 3.5v3',
+    kalkan: 'M12 3.5 5 6.2v5.3c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6.2z',
+    paket: 'M12 3.5 19.5 7.6v8.8L12 20.5l-7.5-4.1V7.6zM4.5 7.6 12 11.7l7.5-4.1M12 11.7v8.8',
+    cizgiler: 'M4.5 7h15M4.5 12h15M4.5 17h9',
+  };
+</script>
+
+<svg width={boyut} height={boyut} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={kalinlik} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={YOLLAR[ad]} /></svg>

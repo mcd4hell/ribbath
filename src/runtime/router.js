@@ -1,0 +1,143 @@
+// İstemci yönlendiricisi: dosya tabanlı rotalar, sayfa yenilemeden geçiş,
+// üzerine gelince ön yükleme ve sunucu verisi (yukle) desteği.
+import { $$s, yazilabilir } from './index.js';
+
+/** Geçerli adres (URL). Bileşenlerde: import { konum } from 'ribbath/router'; ... $konum.pathname */
+export const konum = yazilabilir(typeof location !== 'undefined' ? new URL(location.href) : null);
+
+let routes = [];
+let layoutLoader = null, notFoundLoader = null;
+let app, slot = null, layoutInst = null, page = null;
+let navId = 0;
+const dataCache = new Map();
+
+function match(path) {
+  for (const r of routes) {
+    const m = r.re.exec(path);
+    if (m) {
+      const params = {};
+      r.k.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+      return { r, params };
+    }
+  }
+  return null;
+}
+
+const dataUrl = (u) => `/_rib/veri${u.pathname === '/' ? '/index' : u.pathname.replace(/\/$/, '')}.json${u.search}`;
+
+async function loadData(u) {
+  const key = u.pathname + u.search;
+  if (dataCache.has(key)) return dataCache.get(key);
+  const p = fetch(dataUrl(u), { headers: { accept: 'application/json' } }).then(async (res) => {
+    if (!res.ok) throw new Error(`Veri yüklenemedi (${res.status})`);
+    return (await res.json()).veri;
+  });
+  dataCache.set(key, p);
+  p.catch(() => dataCache.delete(key));
+  return p;
+}
+
+function showError(e) {
+  console.error(e);
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;inset:0;margin:0;padding:24px;background:#1b0d10;color:#ff8f9b;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;z-index:99999;overflow:auto';
+  box.textContent = 'Ribbath hatası\n\n' + $$s(e && (e.stack || e.message || e));
+  document.body.appendChild(box);
+}
+
+async function render(href, { initialData, scroll = true } = {}) {
+  const id = ++navId;
+  const u = new URL(href, location.href);
+  let path;
+  try { path = decodeURIComponent(u.pathname); } catch { path = u.pathname; }
+  const hit = match(path);
+  let Page, veri, Layout;
+  try {
+    const [mod, data, lmod] = await Promise.all([
+      hit ? hit.r.l() : notFoundLoader ? notFoundLoader() : null,
+      hit && hit.r.v ? (initialData !== undefined ? initialData : loadData(u)) : undefined,
+      !slot && layoutLoader ? layoutLoader() : null,
+    ]);
+    Page = mod && mod.default;
+    veri = data;
+    Layout = lmod && lmod.default;
+  } catch (e) {
+    if (id === navId) showError(e);
+    return;
+  }
+  if (id !== navId) return;
+  konum.set(u);
+  if (page) page.$destroy();
+  page = null;
+  if (!slot) {
+    // Sunucudan gelen HTML'i aynı karede istemci DOM'u ile değiştir (titreme yok).
+    app.textContent = '';
+    if (Layout) {
+      const s = { m: (t, a) => { slot = { t, a }; return { u() {}, d() {} }; }, i: null };
+      layoutInst = Layout({ target: app, props: { $$slot: s } });
+    }
+    if (!slot) slot = { t: app, a: null };
+  }
+  const props = { params: hit ? hit.params : {}, url: u, veri };
+  if (Page) page = Page({ target: slot.t, anchor: slot.a, props });
+  else {
+    const t = document.createTextNode('404 · Sayfa bulunamadı');
+    slot.t.insertBefore(t, slot.a);
+    page = { $destroy: () => t.remove() };
+  }
+  if (scroll) {
+    if (u.hash) document.getElementById(decodeURIComponent(u.hash.slice(1)))?.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+}
+
+/** Programatik gezinme. */
+export function git(href, { degistir = false } = {}) {
+  history[degistir ? 'replaceState' : 'pushState'](null, '', href);
+  return render(href);
+}
+
+function linkFrom(e) {
+  const a = e.target && e.target.closest && e.target.closest('a[href]');
+  if (!a || a.target || a.hasAttribute('download') || a.getAttribute('rel') === 'external') return null;
+  const u = new URL(a.href, location.href);
+  return u.origin === location.origin ? u : null;
+}
+
+function prefetch(e) {
+  const u = linkFrom(e);
+  if (!u) return;
+  let path;
+  try { path = decodeURIComponent(u.pathname); } catch { return; }
+  const hit = match(path);
+  if (hit) {
+    hit.r.l().catch(() => {});
+    if (hit.r.v) loadData(u).catch(() => {});
+  }
+}
+
+export async function start({ sayfalar, duzen, bulunamadi }) {
+  routes = sayfalar;
+  layoutLoader = duzen;
+  notFoundLoader = bulunamadi;
+  app = document.getElementById('app');
+
+  let initialData;
+  const el = document.getElementById('__rib_veri');
+  if (el) { try { initialData = JSON.parse(el.textContent).veri; } catch {} }
+
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const u = linkFrom(e);
+    if (!u) return;
+    if (u.pathname === location.pathname && u.search === location.search && u.hash) return;
+    e.preventDefault();
+    git(u.href);
+  });
+  addEventListener('popstate', () => render(location.href, { scroll: false }));
+  document.addEventListener('mouseover', prefetch, { passive: true });
+  document.addEventListener('touchstart', prefetch, { passive: true });
+  document.addEventListener('focusin', prefetch);
+
+  await render(location.href, { initialData, scroll: false });
+}

@@ -1,0 +1,126 @@
+// Uçtan uca tarayıcı testi (Chrome / Edge, DevTools protokolü).
+//   node test/e2e.mjs http://localhost:3000
+// Tarayıcı yolu: CHROME_YOLU ortam değişkeni ya da bilinen kurulum yerleri.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const BASE = process.argv[2] || 'http://localhost:3000';
+const ADAYLAR = [
+  process.env.CHROME_YOLU,
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+].filter(Boolean);
+const TARAYICI = ADAYLAR.find((p) => fs.existsSync(p));
+if (!TARAYICI) { console.error('Chrome/Edge bulunamadı (CHROME_YOLU ayarlayın).'); process.exit(2); }
+
+const PORT = 9300 + Math.floor(Math.random() * 500);
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'rib-e2e-'));
+const br = spawn(TARAYICI, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let targets;
+for (let i = 0; i < 60; i++) {
+  try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); if (targets.find((t) => t.type === 'page')) break; } catch {}
+  await sleep(200);
+}
+const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r));
+let id = 0;
+const pending = new Map();
+const logs = [];
+ws.addEventListener('message', (m) => {
+  const d = JSON.parse(m.data);
+  if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
+  if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') logs.push('error: ' + d.params.args.map((a) => a.value ?? a.description).join(' '));
+  if (d.method === 'Runtime.exceptionThrown') logs.push('EXC: ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
+});
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expr) => {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
+  return r.result.result.value;
+};
+await send('Runtime.enable');
+await send('Page.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+
+let pass = 0, fail = 0;
+const check = (name, cond, info) => { if (cond) { pass++; console.log('  ✓', name); } else { fail++; console.log('  ✗', name, info ?? ''); } };
+const git = async (p) => { await send('Page.navigate', { url: BASE + p }); await sleep(1400); };
+const txt = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent?.trim()`);
+const all = (sel) => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => e.textContent.trim())`);
+const tik = async (sel, i = 0) => { await ev(`document.querySelectorAll(${JSON.stringify(sel)})[${i}].click()`); await sleep(60); };
+
+console.log('ana sayfa');
+await git('/');
+check('SSR + canlanma', (await txt('h1')) === 'Ribbath');
+check('darkrib CSS yüklendi (OLED siyah)', (await ev(`getComputedStyle(document.body).backgroundColor`)) === 'rgb(0, 0, 0)');
+await tik('[aria-label="Artır"]');
+check('sayaç: 3 → 4, kare 16', (await ev(`document.querySelector('.ios-list strong').textContent`)) === '4' && (await all('.ios-list span')).some((s) => s === 'kare 16'));
+check('bileşen olayı üst bileşene ulaştı', (await all('.ios-list-footer'))[0].includes('Son gelen değer: 4'));
+check('store: başlık ve sekme rozeti 1', (await all('.ios-list-header'))[1].includes('1 kaldı') && (await txt('.ios-badge')) === '1');
+await ev(`window.__satir = [...document.querySelectorAll('.ios-cell-title')].find((e) => e.textContent.includes('darkrib')).closest('.ios-cell')`);
+await ev(`(() => { const i = document.querySelector('.ios-input'); i.value = 'Test işi'; i.dispatchEvent(new Event('input')); })()`);
+await sleep(40);
+await ev(`document.querySelector('form.ios-cell button').click()`);
+await sleep(80);
+check('iş eklendi, rozet 2', (await txt('.ios-badge')) === '2' && (await all('.ios-cell-title')).includes('Test işi'));
+await tik('[aria-label="Sil: Ribbath öğren"]');
+check('anahtarlı liste: silinen öğe gitti, diğer satırın DOM düğümü aynı kaldı', !(await all('.ios-cell-title')).includes('Ribbath öğren') && (await ev(`document.contains(window.__satir) && window.__satir.textContent.includes('darkrib')`)));
+await tik('[aria-label^="Tamamla: darkrib"]');
+check('tamamla → rozet 1, üstü çizili', (await txt('.ios-badge')) === '1' && (await ev(`window.__satir.querySelector('.ios-cell-title').classList.contains('line-through')`)));
+await sleep(500);
+check('{#await}: sunucu saati geldi', /\d\d:\d\d/.test((await ev(`[...document.querySelectorAll('.ios-cell-detail')].map(e=>e.textContent).join(' ')`)) || ''));
+
+console.log('gezinme');
+await ev(`window.__isaret = 1`);
+await tik('.ios-tab[href="/blog"]');
+await sleep(500);
+check('blog: sayfa yenilenmeden', (await ev('window.__isaret')) === 1 && (await txt('h1')) === 'Blog');
+check('sekme aria-current güncellendi', (await ev(`document.querySelector('.ios-tab[aria-current]').getAttribute('href')`)) === '/blog');
+check('sunucu verisi: 3 yazı', (await ev(`document.querySelectorAll('a.ios-cell').length`)) === 3);
+await tik('a.ios-cell');
+await sleep(500);
+check('dinamik rota', (await txt('h1')) === 'Merhaba Ribbath' && (await ev('location.pathname')) === '/blog/merhaba');
+check('store gezinmede korunur (rozet 1)', (await txt('.ios-badge')) === '1');
+await ev('history.back()');
+await sleep(500);
+check('geri tuşu', (await txt('h1')) === 'Blog');
+
+console.log('bileşenler');
+await git('/bilesenler');
+await tik('.ios-segment', 1);
+await sleep(350);
+check('tint: segment seçimi sınıfı değiştirdi', (await ev(`!!document.querySelector('main .tint-orange')`)) && (await ev(`document.querySelectorAll('.ios-segment')[1].getAttribute('aria-pressed')`)) === 'true');
+check('tint rengi uygulandı (turuncu)', (await ev(`getComputedStyle(document.querySelector('.ios-btn')).backgroundColor`)) === 'rgb(255, 159, 10)');
+await tik('.ios-switch', 3);
+check('anahtar bind:checked', await ev(`document.querySelectorAll('.ios-switch')[3].checked`));
+await ev(`(() => { const s = document.querySelector('.ios-search'); s.value = 'sheet'; s.dispatchEvent(new Event('input')); })()`);
+await sleep(60);
+check('arama filtresi', JSON.stringify(await all('code.ios-cell-title')) === '["ios-sheet"]');
+await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Alttan')).click()`);
+await sleep(100);
+check('alttan sayfa açıldı', await ev(`!!document.querySelector('.ios-sheet')`));
+await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+await sleep(80);
+check('Escape ile kapandı', await ev(`!document.querySelector('.ios-sheet')`));
+await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Önbelle')).click()`);
+await sleep(80);
+await ev(`[...document.querySelectorAll('.ios-alert-actions button')].find((b) => b.textContent === 'Sil').click()`);
+await sleep(80);
+check('uyarı → Sil', (await ev(`!document.querySelector('.ios-alert')`)) && (await all('.ios-cell-title')).includes('Önbellek silindi.'));
+
+console.log('diğer');
+await git('/olmayan-sayfa');
+check('404 sayfası', (await txt('h1')) === 'Bu sayfa yok');
+const hatalar = logs.filter((l) => !l.includes('/olmayan-sayfa'));
+check('konsolda hata yok', hatalar.length === 0, hatalar.join('\n'));
+
+console.log(`\n${pass} geçti, ${fail} kaldı`);
+ws.close();
+br.kill();
+process.exit(fail ? 1 : 0);

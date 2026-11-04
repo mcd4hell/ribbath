@@ -1,0 +1,120 @@
+// Derleyici testleri: node test/derleyici.test.js
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { compile } from '../src/compiler/index.js';
+import { scopeCss } from '../src/compiler/css.js';
+import { ribFiles, compileClient, compileSsrAll, scanPages, matchPage } from '../src/server/proje.js';
+
+const ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
+const ORNEK = path.join(ROOT, 'ornek');
+let gecti = 0, kaldi = 0;
+async function test(ad, fn) {
+  try { await fn(); gecti++; console.log('  \x1b[32m✓\x1b[0m', ad); }
+  catch (e) { kaldi++; console.log('  \x1b[31m✗\x1b[0m', ad, '\n    ', e.message); }
+}
+const ok = (c, m) => { if (!c) throw new Error(m || 'beklenen koşul sağlanmadı'); };
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rib-test-'));
+
+console.log('derleyici');
+for (const rel of ribFiles(ORNEK)) {
+  await test(`istemci derlemesi geçerli JS: ${rel}`, () => {
+    const out = path.join(tmp, 'dom', rel + '.mjs');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, compileClient(ORNEK, rel, { build: true }));
+    execFileSync(process.execPath, ['--check', out]);
+  });
+}
+
+await test('reaktif atamalar $$i ile sarılır, yerel gölgeleme sarılmaz', () => {
+  const { js } = compile(`<script>let a = 0; function f(a) { a++; } function g() { a += 2; }</script>{a}`);
+  ok(js.includes('$$i(1, a += 2)'), 'a += 2 sarılmadı');
+  ok(!js.includes('$$i(1, a++)'), 'gölgelenen a sarıldı');
+});
+
+await test('bağımlılık maskeleri yalnızca ilgili düğümü günceller', () => {
+  const { js } = compile(`<script>let a = 1; let b = 2;</script><p>{a}</p><p>{b}</p>`);
+  ok(js.includes('if ($$d & 1) $$st('), 'a için maske 1 yok');
+  ok(js.includes('if ($$d & 2) $$st('), 'b için maske 2 yok');
+});
+
+await test('statik alt ağaç şablon olarak kaldırılır', () => {
+  const { js } = compile(`<div><p>merhaba <b>dünya</b></p></div>`);
+  ok(js.includes('$$tpl("<div><p>merhaba <b>dünya</b></p></div>")'), js);
+});
+
+await test('CSS kapsamlanır, :global korunur', () => {
+  const css = scopeCss('a:hover, ul > li { color: red } :global(body) { margin: 0 } @media (max-width: 1px) { p { x: y } }', 'rib-x');
+  ok(css.includes('a.rib-x:hover'), css);
+  ok(css.includes('ul.rib-x > li.rib-x'), css);
+  ok(css.includes('body{margin: 0}'), css);
+  ok(css.includes('@media (max-width: 1px){p.rib-x{x: y}}'), css);
+});
+
+await test('hatalı şablon satır numarasıyla raporlanır', () => {
+  try { compile('<div>\n  {#if a}\n</div>', { filename: 'X.rib' }); } catch (e) { ok(/X\.rib:3:1/.test(e.message), e.message); return; }
+  throw new Error('hata fırlatılmadı');
+});
+
+await test('SSR çıktısı metni kaçışlar (XSS)', async () => {
+  const { js } = compile(`<script>export let x;</script><p title={x}>{x}</p>`, {
+    generate: 'ssr',
+    resolveImport: (s) => (s === 'ribbath/ssr' ? pathToFileURL(path.join(ROOT, 'src/runtime/ssr.js')).href : s),
+  });
+  const f = path.join(tmp, 'xss.mjs');
+  fs.writeFileSync(f, js);
+  const C = (await import(pathToFileURL(f).href)).default;
+  const html = C.render({ x: '<img onerror=1>"' });
+  ok(html === '<p title="&lt;img onerror=1&gt;&quot;">&lt;img onerror=1&gt;&quot;</p>', html);
+});
+
+await test('store: $isim okunur, atama store.set çağırır', () => {
+  const { js } = compile(`<script>import { s } from './s.js'; function f() { $s = $s + 1; $s++; }</script>{$s}`);
+  ok(js.includes('$$sub(s,'), 'abonelik yok');
+  ok(js.includes('$$ss(s, ($$i('), 'store.set sarmalaması yok:\n' + js);
+});
+
+await test('anahtarlı each ve await derlenir', () => {
+  const { js } = compile(`<script>let l = []; let p;</script>{#each l as o, i (o.id)}<b>{o.ad}</b>{/each}{#await p}...{:then v}{v}{:catch e}!{/await}`);
+  ok(js.includes('$$eachK(') && js.includes('(o, i) => (o.id)'), 'eachK yok');
+  ok(js.includes('$$await('), 'await yok');
+});
+
+await test('bileşen olayı on:x prop olarak geçer', () => {
+  const { js } = compile(`<script>import A from './A.rib'; let n = 0;</script><A on:degisti={(e) => (n = e.detay)} />`);
+  ok(js.includes('"$$on:degisti": (e) => ($$i(1, n = e.detay))'), js);
+});
+
+console.log('yönlendirme ve SSR');
+const project = scanPages(ORNEK);
+await test('rotalar dosyalardan çıkarılır', () => {
+  const routes = project.pages.map((p) => p.route);
+  for (const r of ['/', '/hakkinda', '/blog', '/blog/:id', '/bilesenler']) ok(routes.includes(r), `${r} yok: ${routes}`);
+  ok(project.layout === 'sayfalar/_duzen.rib' && project.notFound === 'sayfalar/404.rib');
+  ok(matchPage(project.pages, '/blog/merhaba').params.id === 'merhaba');
+  ok(matchPage(project.pages, '/blog').page.route === '/blog', 'statik rota dinamikten önce gelmeli');
+});
+
+await test('sayfalar sunucuda HTML olarak oluşturulur', async () => {
+  const dir = path.join(tmp, 'ssr');
+  compileSsrAll(ORNEK, dir);
+  const imp = async (rel) => import(pathToFileURL(path.join(dir, rel + '.js')).href);
+  const mod = await imp('sayfalar/blog/[id].rib');
+  const veri = await mod.yukle({ params: { id: 'merhaba' } });
+  const css = new Map();
+  const html = mod.default.render({ veri, params: { id: 'merhaba' } }, css);
+  ok(html.includes('<h1') && html.includes('Merhaba Ribbath'), html);
+  const L = (await imp('sayfalar/_duzen.rib')).default;
+  const full = L.render({ $$slot: () => html }, css);
+  ok(full.includes('<nav') && full.includes('Merhaba Ribbath'), full);
+  const index = (await imp('sayfalar/index.rib')).default.render({}, css);
+  ok(index.includes('Ribbath öğren') && index.includes('1 kaldı'), 'store değeri SSR çıktısında yok: ' + index.slice(0, 400));
+  ok(index.includes('ios-spinner'), '{#await} bekleme dalı SSR çıktısında yok');
+});
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`\n${gecti} geçti, ${kaldi} kaldı`);
+process.exit(kaldi ? 1 : 0);

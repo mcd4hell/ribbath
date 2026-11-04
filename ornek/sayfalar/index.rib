@@ -1,0 +1,73 @@
+<script>
+  import { baslik, tarayici } from 'ribbath';
+  import { isler, kalan, yeniId } from '../lib/isler.js';
+  import Sayac from '../bilesenler/Sayac.rib';
+  import Bolum from '../bilesenler/Bolum.rib';
+  import Ikon from '../bilesenler/Ikon.rib';
+
+  baslik('Ribbath');
+
+  let yeni = '';
+  let sonDeger = 3;
+
+  function ekle() {
+    const metin = yeni.trim();
+    if (!metin) return;
+    $isler = [...$isler, { id: yeniId(), metin, bitti: false }];
+    yeni = '';
+  }
+  const degistir = (id) => ($isler = $isler.map((i) => (i.id === id ? { ...i, bitti: !i.bitti } : i)));
+  const sil = (id) => ($isler = $isler.filter((i) => i.id !== id));
+
+  const saatAl = () => fetch('/api/saat').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  // Sunucuda istek atılmaz; sayfa "yükleniyor" durumuyla gelir.
+  let saat = tarayici ? saatAl() : new Promise(() => {});
+</script>
+
+<h1 class="ios-large-title pt-6 md:pt-12">Ribbath</h1>
+<p class="max-w-prose px-4 pb-8 text-callout text-label-2">
+  Bileşenler derleme anında doğrudan DOM komutlarına çevrilir. Sanal DOM yok: bir değer değişince
+  yalnızca ona bağlı düğüm güncellenir.
+</p>
+
+<Bolum baslik="Sayaç" alt="Sayaç her değiştiğinde üst bileşene olay gönderir. Son gelen değer: {sonDeger}.">
+  <div class="ios-cell">
+    <span class="ios-cell-title">Değer</span>
+    <Sayac baslangic={3} on:degisti={(e) => (sonDeger = e.detay)} />
+  </div>
+</Bolum>
+
+<Bolum baslik="Yapılacaklar · {$kalan} kaldı" alt="Liste anahtarlı: öğe eklenip silinince diğer satırların DOM düğümleri yeniden oluşturulmaz. Kalan sayısı bir store'dan gelir ve sekme çubuğunda da görünür.">
+  {#each $isler as is (is.id)}
+    <div class="ios-cell py-0 pl-2">
+      <button class="grid size-11 shrink-0 place-items-center" aria-label={is.bitti ? `Tamamlanmadı olarak işaretle: ${is.metin}` : `Tamamla: ${is.metin}`} on:click={() => degistir(is.id)}>
+        <span class="grid size-[22px] place-items-center rounded-full border-2 transition-colors {is.bitti ? 'border-tint bg-tint text-black' : 'border-label-3'}">
+          {#if is.bitti}<Ikon ad="tik" boyut={14} kalinlik={3} />{/if}
+        </span>
+      </button>
+      <span class="ios-cell-title py-[11px] transition-colors" class:text-label-3={is.bitti} class:line-through={is.bitti}>{is.metin}</span>
+      <button class="grid size-11 shrink-0 place-items-center text-red transition-opacity active:opacity-50" aria-label="Sil: {is.metin}" on:click={() => sil(is.id)}><Ikon ad="cop" boyut={20} /></button>
+    </div>
+  {:else}
+    <div class="ios-cell text-label-2">Liste boş. Aşağıya yeni bir iş yaz.</div>
+  {/each}
+  <form class="ios-cell py-1.5" on:submit|preventDefault={ekle}>
+    <input class="ios-input" bind:value={yeni} placeholder="Yeni iş" aria-label="Yeni iş" />
+    <button class="ios-btn ios-btn-sm" disabled={!yeni.trim()}>Ekle</button>
+  </form>
+</Bolum>
+
+<Bolum baslik="Sunucu" alt="api/saat.js dosyası /api/saat adresinde çalışır. Await bloğu yanıt gelene kadar dönen göstergeyi gösterir.">
+  <div class="ios-cell">
+    <span class="ios-cell-icon bg-indigo"><Ikon ad="saat" boyut={18} kalinlik={2} /></span>
+    <span class="ios-cell-title">Sunucu saati</span>
+    {#await saat}
+      <span class="ios-spinner" role="status" aria-label="Yükleniyor"></span>
+    {:then s}
+      <span class="ios-cell-detail tabular-nums">{s.saat}</span>
+    {:catch}
+      <span class="ios-cell-detail text-red">Bağlanamadı</span>
+    {/await}
+  </div>
+  <button class="ios-cell text-tint" on:click={() => (saat = saatAl())}>Yeniden sor</button>
+</Bolum>

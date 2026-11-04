@@ -1,0 +1,434 @@
+// Ribbath çalışma zamanı: derlenmiş bileşenlerin kullandığı küçük DOM yardımcıları.
+// Sanal DOM yok; derleyici hangi düğümün ne zaman güncelleneceğini önceden bilir.
+
+export const tarayici = typeof window !== 'undefined';
+
+let current = null;
+const styles = new Set();
+const queue = [];
+let pending = false;
+let tickWaiters = [];
+
+function flush() {
+  let guard = 0;
+  for (let k = 0; k < queue.length; k++) {
+    if (++guard > 100000) { queue.length = 0; pending = false; throw new Error('Ribbath: sonsuz güncelleme döngüsü'); }
+    const c = queue[k];
+    c.q = false;
+    if (!c.alive) continue;
+    let d = c.t();
+    if (!d) continue;
+    if (c.r) d = c.r(d);
+    c.f.u(d);
+  }
+  queue.length = 0;
+  pending = false;
+  const w = tickWaiters;
+  tickWaiters = [];
+  w.forEach((r) => r());
+}
+
+function schedule(ctx) {
+  queue.push(ctx);
+  if (!pending) { pending = true; queueMicrotask(flush); }
+}
+
+/** Bekleyen tüm DOM güncellemeleri uygulandığında çözülür. */
+export function tick() {
+  return new Promise((r) => (pending ? tickWaiters.push(r) : r()));
+}
+
+export function onMount(fn) { if (current) current.m.push(fn); }
+export function onDestroy(fn) { if (current) current.x.push(fn); }
+
+/**
+ * Bileşenden üst bileşene olay gönderir.
+ *   const yay = olayYayici();  yay('degisti', deger);
+ *   <Bilesen on:degisti={(e) => e.detay} />
+ */
+export function olayYayici() {
+  const c = current;
+  return (ad, detay) => {
+    const h = c && c.props && c.props['$$on:' + ad];
+    if (typeof h === 'function') h({ tur: ad, type: ad, detay, detail: detay });
+  };
+}
+
+// ---- Store'lar: bileşenler arası paylaşılan durum. Bileşende `$sayac` ile otomatik abone olunur.
+
+/** Değiştirilebilir store */
+export function yazilabilir(deger, baslat) {
+  const aboneler = new Set();
+  let dur = null;
+  const set = (yeni) => {
+    if (!$$ne(deger, yeni)) return;
+    deger = yeni;
+    for (const f of [...aboneler]) f(deger);
+  };
+  return {
+    set,
+    guncelle: (fn) => set(fn(deger)),
+    update: (fn) => set(fn(deger)),
+    subscribe(f) {
+      aboneler.add(f);
+      if (aboneler.size === 1 && baslat) dur = baslat(set) || null;
+      f(deger);
+      return () => {
+        aboneler.delete(f);
+        if (!aboneler.size && dur) { dur(); dur = null; }
+      };
+    },
+  };
+}
+export const writable = yazilabilir;
+
+/** Yalnızca okunabilir store: baslat(set) dış kaynaktan değer üretir */
+export function okunabilir(deger, baslat) {
+  const s = yazilabilir(deger, baslat);
+  return { subscribe: s.subscribe };
+}
+export const readable = okunabilir;
+
+/** Başka store'lardan türetilen store */
+export function turetilmis(kaynak, fn, ilk) {
+  const tek = !Array.isArray(kaynak);
+  const liste = tek ? [kaynak] : kaynak;
+  return okunabilir(ilk, (set) => {
+    const degerler = [];
+    let hazir = 0;
+    const hesapla = () => { if (hazir === liste.length) set(fn(tek ? degerler[0] : degerler)); };
+    const durdur = liste.map((s, i) => s.subscribe((v) => {
+      if (!(i in degerler)) hazir++;
+      degerler[i] = v;
+      hesapla();
+    }));
+    return () => durdur.forEach((f) => f());
+  });
+}
+export const derived = turetilmis;
+
+/** Store'un o anki değeri */
+export function al(store) {
+  let v;
+  store.subscribe((x) => (v = x))();
+  return v;
+}
+export const get = al;
+
+export function $$sub(store, fn) {
+  if (!store || typeof store.subscribe !== 'function') throw new Error('Ribbath: $ ön eki yalnızca store\'larla kullanılabilir');
+  const u = store.subscribe(fn);
+  return typeof u === 'function' ? u : () => u.unsubscribe();
+}
+export function $$ss(store, v) {
+  store.set(v);
+  return v;
+}
+
+/** Sayfa başlığını ayarlar (sunucuda da çalışır). */
+export function baslik(metin) {
+  if (tarayici) document.title = metin;
+  else globalThis.__ribBaslik = metin;
+}
+
+export function $$component(setup, css, id) {
+  const C = function ({ target, anchor = null, props = {} } = {}) {
+    if (css && tarayici && !styles.has(id)) {
+      styles.add(id);
+      if (!document.querySelector(`style[data-rib="${id}"]`)) {
+        const s = document.createElement('style');
+        s.dataset.rib = id;
+        s.textContent = css;
+        document.head.appendChild(s);
+      }
+    }
+    const ctx = { dirty: 0, q: false, f: null, r: null, p: null, m: [], x: [], alive: true, props };
+    ctx.i = (m, v) => {
+      ctx.dirty |= m;
+      if (ctx.f && !ctx.q) { ctx.q = true; schedule(ctx); }
+      return v;
+    };
+    ctx.t = () => { const d = ctx.dirty; ctx.dirty = 0; return d; };
+    const prev = current;
+    current = ctx;
+    let frag;
+    try {
+      const mount = setup(props, ctx);
+      if (ctx.r) ctx.r(-1);
+      ctx.dirty = 0;
+      frag = mount(target, anchor);
+    } finally {
+      current = prev;
+    }
+    ctx.f = frag;
+    // kurulum sırasında (ör. alt bileşen olayıyla) kirlenen durum varsa uygula
+    if (ctx.dirty) { ctx.q = true; schedule(ctx); }
+    if (ctx.m.length) {
+      queueMicrotask(() => {
+        if (!ctx.alive) return;
+        for (const fn of ctx.m) { const r = fn(); if (typeof r === 'function') ctx.x.push(r); }
+      });
+    }
+    return {
+      $set(p) { Object.assign(ctx.props, p); if (ctx.p) ctx.p(p); },
+      $destroy() {
+        if (!ctx.alive) return;
+        ctx.alive = false;
+        frag.d();
+        for (const fn of ctx.x) fn();
+      },
+    };
+  };
+  C.$$rib = true;
+  return C;
+}
+
+/** Bir bileşeni bir DOM öğesine bağlar. */
+export function mount(Component, { target, anchor = null, props = {} }) {
+  return Component({ target, anchor, props });
+}
+
+// ---- DOM yardımcıları (derleyici çıktısı tarafından kullanılır)
+export const $$el = (n, svg) => (svg ? document.createElementNS('http://www.w3.org/2000/svg', n) : document.createElement(n));
+export const $$tx = (s) => document.createTextNode(s);
+export const $$cm = () => document.createTextNode('');
+export const $$ins = (t, n, a) => t.insertBefore(n, a || null);
+export const $$rm = (n) => n.parentNode && n.parentNode.removeChild(n);
+export const $$s = (v) => (v == null ? '' : '' + v);
+export const $$num = (v) => (v === '' ? null : +v);
+export const $$cls = (v, sc) => (v == null || v === false ? sc : sc ? v + ' ' + sc : '' + v);
+export const $$ne = (a, b) => a !== b || (a !== null && typeof a === 'object') || typeof a === 'function';
+
+export function $$st(t, v) {
+  v = $$s(v);
+  if (t.data !== v) t.data = v;
+}
+
+export function $$attr(n, k, v) {
+  if (v == null || v === false) n.removeAttribute(k);
+  else {
+    v = v === true ? '' : '' + v;
+    if (n.getAttribute(k) !== v) n.setAttribute(k, v);
+  }
+}
+
+export function $$prop(n, k, v) {
+  if (n[k] !== v) n[k] = v;
+}
+
+export function $$on(n, ev, fn, flags = 0) {
+  if (typeof fn !== 'function') return;
+  const h = flags & 7
+    ? (e) => {
+        if (flags & 4 && e.target !== n) return;
+        if (flags & 1) e.preventDefault();
+        if (flags & 2) e.stopPropagation();
+        return fn(e);
+      }
+    : fn;
+  n.addEventListener(ev, h, flags & 56 ? { once: !!(flags & 8), capture: !!(flags & 16), passive: !!(flags & 32) } : undefined);
+}
+
+/** Statik alt ağaçlar bir kez ayrıştırılır, sonra klonlanır (createElement zincirinden hızlı). */
+export function $$tpl(html, svg) {
+  let node;
+  return () => {
+    if (!node) {
+      const t = document.createElement('template');
+      t.innerHTML = svg ? `<svg>${html}</svg>` : html;
+      node = svg ? t.content.firstChild.firstChild : t.content.firstChild;
+    }
+    return node.cloneNode(true);
+  };
+}
+
+export function $$mount(C, t, a, props) {
+  return C({ target: t, anchor: a, props });
+}
+
+export function $$if(t, a, select, facs, mask) {
+  let i = select();
+  let b = i >= 0 ? facs[i](t, a) : null;
+  return {
+    u(d) {
+      if (d & mask) {
+        const ni = select();
+        if (ni !== i) {
+          if (b) b.d();
+          i = ni;
+          b = i >= 0 ? facs[i](t, a) : null;
+          return;
+        }
+      }
+      if (b) b.u(d);
+    },
+    d() { if (b) b.d(); },
+  };
+}
+
+const toArr = (v) => (v == null ? [] : Array.isArray(v) ? v : Array.from(v));
+
+export function $$each(t, a, get, fac, mask, elseFac) {
+  let list = toArr(get());
+  let blocks = list.map((v, k) => fac(t, a, v, k));
+  let els = !list.length && elseFac ? elseFac(t, a) : null;
+  return {
+    u(d) {
+      if (d & mask) {
+        list = toArr(get());
+        const n = list.length;
+        for (let k = 0; k < n; k++) {
+          if (k < blocks.length) blocks[k].u(d, list[k], k);
+          else blocks[k] = fac(t, a, list[k], k);
+        }
+        for (let k = n; k < blocks.length; k++) blocks[k].d();
+        blocks.length = n;
+        if (n && els) { els.d(); els = null; }
+        else if (!n && elseFac && !els) els = elseFac(t, a);
+        else if (els) els.u(d);
+      } else {
+        for (let k = 0; k < blocks.length; k++) blocks[k].u(d, list[k], k);
+        if (els) els.u(d);
+      }
+    },
+    d() {
+      for (const b of blocks) b.d();
+      if (els) els.d();
+    },
+  };
+}
+
+/**
+ * Anahtarlı liste: öğeler anahtarlarına göre eşlenir, DOM düğümleri yeniden
+ * oluşturulmak yerine taşınır (sıralama, araya ekleme, silme).
+ */
+export function $$eachK(t, a, get, fac, mask, elseFac, keyFn) {
+  let map = new Map();
+  let order = [];
+  let els = null;
+  const make = (v, k, before) => {
+    const s = $$cm(), e = $$cm();
+    t.insertBefore(s, before);
+    t.insertBefore(e, before);
+    return { s, e, f: fac(t, e, v, k) };
+  };
+  const remove = (b) => {
+    b.f.d();
+    $$rm(b.s);
+    $$rm(b.e);
+  };
+  const move = (b, before) => {
+    let n = b.s;
+    for (;;) {
+      const next = n.nextSibling;
+      t.insertBefore(n, before);
+      if (n === b.e) break;
+      n = next;
+    }
+  };
+  const build = (list) => {
+    const next = new Map();
+    const nextOrder = [];
+    list.forEach((v, k) => {
+      let key = keyFn(v, k);
+      if (next.has(key)) key = { tekrar: key, k }; // yinelenen anahtar: yeni blok
+      let b = map.get(key);
+      if (b) map.delete(key); else b = null;
+      next.set(key, b);
+      nextOrder.push([key, v, k]);
+    });
+    for (const b of map.values()) remove(b);
+    // sondan başa: her bloğu bir sonrakinin önüne yerleştir
+    let before = a;
+    const blocks = new Array(nextOrder.length);
+    for (let i = nextOrder.length - 1; i >= 0; i--) {
+      const [key, v, k] = nextOrder[i];
+      let b = next.get(key);
+      if (!b) { b = make(v, k, before); next.set(key, b); }
+      else {
+        if (b.e.nextSibling !== before) move(b, before);
+        b.v = v; b.k = k; b.yeni = true;
+      }
+      blocks[i] = b;
+      before = b.s;
+    }
+    map = next;
+    order = blocks;
+  };
+  build(toArr(get()));
+  if (!order.length && elseFac) els = elseFac(t, a);
+  return {
+    u(d) {
+      if (d & mask) {
+        const list = toArr(get());
+        build(list);
+        for (const b of order) if (b.yeni) { b.yeni = false; b.f.u(d, b.v, b.k); }
+        if (order.length && els) { els.d(); els = null; }
+        else if (!order.length && elseFac && !els) els = elseFac(t, a);
+        else if (els) els.u(d);
+      } else {
+        for (const b of order) b.f.u(d, b.v, b.k);
+        if (els) els.u(d);
+      }
+    },
+    d() {
+      for (const b of order) remove(b);
+      if (els) els.d();
+    },
+  };
+}
+
+/** {#await söz}…{:then değer}…{:catch hata}…{/await} */
+export function $$await(t, a, get, pf, tf, cf, mask) {
+  let p = {}, b = null, tok = 0;
+  const show = (f, v) => {
+    if (b) b.d();
+    b = f ? f(t, a, v, 0) : null;
+  };
+  const run = () => {
+    const np = get();
+    if (np === p) return false;
+    p = np;
+    const my = ++tok;
+    if (np && typeof np.then === 'function') {
+      show(pf);
+      np.then(
+        (v) => { if (my === tok) show(tf, v); },
+        (e) => { if (my === tok) { show(cf, e); if (!cf) console.error(e); } },
+      );
+    } else show(tf, np);
+    return true;
+  };
+  run();
+  return {
+    u(d) {
+      if (d & mask && run()) return;
+      if (b) b.u(d);
+    },
+    d() { tok++; if (b) b.d(); b = null; },
+  };
+}
+
+export function $$slot(t, a, s) {
+  if (!s) return { d() {} };
+  const f = s.m(t, a);
+  s.i = f;
+  return { d() { f.d(); s.i = null; } };
+}
+
+export function $$html(t, a, v) {
+  let nodes = [];
+  const set = (v) => {
+    for (const n of nodes) $$rm(n);
+    const tp = document.createElement('template');
+    tp.innerHTML = $$s(v);
+    nodes = [...tp.content.childNodes];
+    for (const n of nodes) t.insertBefore(n, a);
+  };
+  set(v);
+  let last = v;
+  return {
+    u(v) { if (v !== last) { last = v; set(v); } },
+    d() { for (const n of nodes) $$rm(n); },
+  };
+}

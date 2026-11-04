@@ -1,0 +1,42 @@
+<script>
+  // Tüm sayfaları saran düzen. Telefonda iOS sekme çubuğu, geniş ekranda üst çubuk.
+  import { konum } from 'ribbath/router';
+  import { kalan } from '../lib/isler.js';
+  import Ikon from '../bilesenler/Ikon.rib';
+
+  const sekmeler = [
+    { yol: '/', ad: 'Ana sayfa', ikon: 'ev' },
+    { yol: '/blog', ad: 'Blog', ikon: 'belge' },
+    { yol: '/bilesenler', ad: 'Bileşenler', ikon: 'izgara' },
+    { yol: '/hakkinda', ad: 'Hakkında', ikon: 'bilgi' },
+  ];
+  const aktif = (yol, k) => (k ? (yol === '/' ? k.pathname === '/' : k.pathname.startsWith(yol)) : false);
+</script>
+
+<header class="ios-nav hidden md:grid">
+  <a href="/" class="flex min-h-11 items-center gap-2 font-semibold">
+    <span class="grid size-7 place-items-center rounded-ios bg-tint text-white"><Ikon ad="simsek" boyut={16} kalinlik={2} /></span>
+    Ribbath
+  </a>
+  <nav class="ios-nav-action gap-1">
+    {#each sekmeler as s (s.yol)}
+      <a href={s.yol} class="rounded-full px-3 py-1.5 text-subheadline text-label-2 transition-colors hover:text-label aria-current:bg-fill-3 aria-current:text-label" aria-current={aktif(s.yol, $konum) ? 'page' : null}>{s.ad}</a>
+    {/each}
+  </nav>
+</header>
+
+<main class="mx-auto max-w-2xl pb-28 pt-safe md:pb-16 md:pt-0">
+  <slot />
+</main>
+
+<nav class="ios-tabbar md:hidden" aria-label="Sekmeler">
+  {#each sekmeler as s (s.yol)}
+    <a href={s.yol} class="ios-tab relative" aria-current={aktif(s.yol, $konum) ? 'page' : null}>
+      <Ikon ad={s.ikon} boyut={26} kalinlik={1.6} />
+      <span>{s.ad}</span>
+      {#if s.yol === '/' && $kalan}
+        <span class="ios-badge absolute -top-0.5 left-1/2 ml-1.5 h-[18px] min-w-[18px] px-1 text-[11px]">{$kalan}</span>
+      {/if}
+    </a>
+  {/each}
+</nav>

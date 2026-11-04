@@ -1,0 +1,35 @@
+<script context="sunucu">
+  import { yaziBul } from '../../lib/yazilar.js';
+
+  // params: dosya adındaki [id] parçası
+  export async function yukle({ params }) {
+    return yaziBul(params.id) ?? null;
+  }
+</script>
+
+<script>
+  import { baslik } from 'ribbath';
+  import { uzunTarih } from '../../lib/tarih.js';
+  export let veri = null;
+  export let params = {};
+  $: baslik(veri ? veri.baslik + ' · Ribbath' : 'Yazı bulunamadı · Ribbath');
+</script>
+
+<div class="px-2 pt-2 md:pt-8">
+  <a href="/blog" class="ios-nav-back px-2">Blog</a>
+</div>
+
+{#if veri}
+  <article class="px-4 pb-10 pt-4">
+    <time class="text-footnote uppercase text-label-2" datetime={veri.tarih}>{uzunTarih(veri.tarih)}</time>
+    <h1 class="mt-1 text-title-1">{veri.baslik}</h1>
+    <div class="mt-5 max-w-prose space-y-4 text-body leading-relaxed">
+      {#each veri.paragraflar as p}<p>{p}</p>{/each}
+    </div>
+  </article>
+{:else}
+  <div class="px-4 pt-4">
+    <h1 class="text-title-1">Yazı bulunamadı</h1>
+    <p class="mt-2 text-body text-label-2">"{params.id}" adında bir yazı yok.</p>
+  </div>
+{/if}

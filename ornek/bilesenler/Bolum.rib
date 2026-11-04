@@ -1,0 +1,11 @@
+<script>
+  // iOS "inset grouped" bölüm: başlık + liste + açıklama
+  export let baslik = '';
+  export let alt = '';
+</script>
+
+<section>
+  {#if baslik}<h2 class="ios-list-header">{baslik}</h2>{/if}
+  <div class="ios-list"><slot /></div>
+  {#if alt}<p class="ios-list-footer">{alt}</p>{/if}
+</section>

@@ -1,0 +1,31 @@
+<script context="sunucu">
+  // Bu blok YALNIZCA sunucuda çalışır, tarayıcıya gönderilmez.
+  import { yazilar } from '../../lib/yazilar.js';
+
+  export async function yukle() {
+    return yazilar.map(({ id, baslik, tarih, ozet }) => ({ id, baslik, tarih, ozet }));
+  }
+</script>
+
+<script>
+  import { baslik } from 'ribbath';
+  import Bolum from '../../bilesenler/Bolum.rib';
+  import { kisaTarih } from '../../lib/tarih.js';
+  export let veri = [];
+  baslik('Blog · Ribbath');
+</script>
+
+<h1 class="ios-large-title pb-6 pt-6 md:pt-12">Blog</h1>
+
+<Bolum alt="Bu liste sunucuda yükle() ile hazırlanır ve sayfanın HTML'i içinde gelir.">
+  {#each veri as y (y.id)}
+    <a href="/blog/{y.id}" class="ios-cell">
+      <span class="ios-cell-title">
+        <span class="block truncate font-semibold">{y.baslik}</span>
+        <span class="ios-cell-subtitle truncate">{y.ozet}</span>
+      </span>
+      <time class="ios-cell-detail text-subheadline" datetime={y.tarih}>{kisaTarih(y.tarih)}</time>
+      <span class="ios-chevron"></span>
+    </a>
+  {/each}
+</Bolum>

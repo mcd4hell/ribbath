@@ -1,0 +1,188 @@
+# Ribbath
+
+**TR** · Derlenen, sanal DOM kullanmayan web dili ve framework'ü. Svelte'in derleyici yaklaşımıyla
+Next.js'in dosya tabanlı yönlendirmesi ve sunucu tarafı render'ı bir arada. Yanında **darkrib** gelir:
+Tailwind ile aynı sınıf adlarını kullanan, OLED koyu, iOS tarzı utility CSS framework'ü.
+
+**EN** · A compiled web language and framework with no virtual DOM: Svelte-style compilation plus
+Next.js-style file routing and SSR. Ships with **darkrib**, an OLED-dark, iOS-style utility CSS framework
+that uses Tailwind's class names.
+
+```
+npm install
+npm run dev            # http://localhost:3000 (ornek/ projesi)
+```
+
+| Komut / Command | |
+|---|---|
+| `rib gelistir [klasör]` · `rib dev` | geliştirme sunucusu, canlı yenileme, SSR / dev server |
+| `rib derle [klasör]` · `rib build` | üretim derlemesi → `dist/` / production build |
+| `rib baslat [klasör]` · `rib start` | üretim sunucusu: `dist/` + SSR + `api/` / production server |
+| `rib yeni <klasör>` · `rib new` | örnekten yeni proje / new project from the example |
+
+Örnek build çıktısı / sample build output:
+
+```
+[rib] 10 bileşen derlendi, 4 sayfa önceden oluşturuldu: /bilesenler, /blog, /hakkinda, /
+[rib] JS küçültüldü: 65.3 KB → 42.7 KB
+[rib] çalışma zamanı + yönlendirici: 4.5 KB (gzip)
+[rib] darkrib CSS: 5.4 KB (gzip) → /_rib/darkrib.62eac97b.css
+```
+
+## Neden hızlı? / Why fast?
+
+- **Sanal DOM yok.** Derleyici her `{ifade}` için hangi değişkenlere bağlı olduğunu bilir. Her durum
+  değişkenine bir bit atanır, güncelleme kontrolü `if (kirli & 4)` gibi tek bir işlemdir.
+  *No virtual DOM: each state variable gets a bit, and updates touch only dependent nodes.*
+- **Statik alt ağaçlar** bir kez ayrıştırılır, sonra `cloneNode` ile kopyalanır.
+- **Küçük çalışma zamanı:** çalışma zamanı ile yönlendirici toplamda gzip'li yaklaşık 4.5 KB. Derlemede esbuild ile küçültülür.
+- **SSR:** sayfalar sunucuda HTML olarak gelir. Statik sayfalar derlemede önceden HTML'e çevrilir.
+- **Ön yükleme:** fare bir linkin üzerine gelince o sayfanın kodu ve verisi indirilmeye başlar.
+
+## Proje yapısı / Project layout
+
+```
+rib.config.js         ayarlar: { baslik, aciklama, dil, darkrib: true | { tint } }
+sayfalar/
+  _duzen.rib          tüm sayfaları saran düzen (<slot/>) / layout
+  index.rib           /
+  blog/index.rib      /blog
+  blog/[id].rib       /blog/:id
+  docs/[...yol].rib   /docs/*
+  404.rib
+api/saat.js           /api/saat  (export function GET/POST/...)
+genel/                statik dosyalar, kökten sunulur / static files
+```
+
+## Dil / Language
+
+```html
+<script>
+  import { onMount, baslik, olayYayici } from 'ribbath';
+  import { sepet } from '../lib/sepet.js';          // store
+  import Kart from '../bilesenler/Kart.rib';
+
+  export let ad = 'dünya';        // prop
+  let sayi = 0;                   // reaktif durum / reactive state
+  $: iki_kati = sayi * 2;         // reaktif tanım / reactive declaration
+  const yay = olayYayici();       // bileşen olayı / component events
+
+  onMount(() => console.log('tarayıcıda bağlandı'));
+</script>
+
+<h1 class="text-large-title">Merhaba {ad}!</h1>
+<button class="ios-btn" on:click={() => { sayi++; yay('artti', sayi); }}>{sayi} × 2 = {iki_kati}</button>
+<p>Sepette {$sepet.length} ürün</p>
+
+<style>
+  h1 { letter-spacing: -0.02em; }   /* yalnızca bu bileşeni etkiler / scoped */
+</style>
+```
+
+| Söz dizimi / Syntax | |
+|---|---|
+| `{ifade}` | metin içinde ifade (otomatik kaçışlanır) / escaped expression |
+| `href="/blog/{id}"`, `disabled={x}` | öznitelikte ifade / attribute expression |
+| `on:click={fn}`, `on:submit\|preventDefault={fn}` | DOM olayı (`preventDefault`, `stopPropagation`, `self`, `once`, `capture`, `passive`) |
+| `<Bilesen on:degisti={(e) => e.detay} />` | bileşen olayı (`olayYayici()`) / component event |
+| `bind:value={x}`, `bind:checked={x}`, `bind:this={el}` | iki yönlü bağlama / two-way binding |
+| `class:aktif={kosul}`, `class:aktif` | koşullu sınıf / conditional class |
+| `{#if a}…{:else if b}…{:else}…{/if}` | koşul / conditional |
+| `{#each liste as oge, i}…{:else}…{/each}` | döngü / loop |
+| `{#each liste as oge (oge.id)}…{/each}` | **anahtarlı** döngü: DOM düğümleri taşınır / keyed loop |
+| `{#await p}…{:then v}…{:catch e}…{/await}` | söz (promise) bekleme / await block |
+| `{@html metin}` | ham HTML. **Güvenilmeyen veriyle kullanma (XSS).** / raw HTML, never with untrusted input |
+| `<slot/>` | içerik aktarımı / children |
+
+**Reaktivite kuralı / reactivity rule:** Güncelleme bir atama ile tetiklenir. `liste.push(x)` ekranı güncellemez,
+`liste = [...liste, x]` günceller. `nesne.alan = 1` ve `liste[i] = x` da çalışır.
+*Updates are triggered by assignment.*
+
+### Store'lar / Stores
+
+```js
+// lib/sepet.js
+import { yazilabilir, turetilmis } from 'ribbath';     // writable, derived
+export const sepet = yazilabilir([]);
+export const adet = turetilmis(sepet, (s) => s.length);
+```
+
+Bir bileşende `$sepet` yazmak otomatik abone olur. `$sepet = [...]` yazmak `sepet.set(...)` çağırır.
+Bileşen yok edilince abonelik kendiliğinden kapanır.
+*`$store` auto-subscribes, and assigning to it calls `set`.*
+
+Yönlendirici de bir store verir: `import { konum, git } from 'ribbath/router'` → `$konum.pathname`, `git('/blog')`.
+
+### Sunucu verisi / Server data
+
+```html
+<script context="sunucu">
+  // Yalnızca sunucuda çalışır, tarayıcıya hiç gönderilmez. / Server only, never shipped.
+  import { db } from '../lib/db.js';
+  export async function yukle({ params, url }) {
+    return db.yazi(params.id);
+  }
+</script>
+
+<script>
+  export let veri;   // yukle() sonucu / loader result
+  export let params;
+</script>
+```
+
+İlk açılışta veri HTML'in içine gömülü gelir. Sayfalar arası geçişte `/_rib/veri/<yol>.json` adresinden çekilir.
+
+### API rotaları / API routes
+
+```js
+// api/merhaba.js → /api/merhaba
+export async function POST(istek) {
+  const govde = await istek.json();
+  return { mesaj: `Merhaba ${govde.ad}` };   // nesne → JSON, metin → text, Response → olduğu gibi
+}
+```
+
+## darkrib
+
+Ayrıntılar: [darkrib/README.md](darkrib/README.md). Kısaca: `rib.config.js` içinde `darkrib: true` yeterli.
+Ribbath projedeki sınıfları tarar ve yalnızca kullanılanlar için CSS üretir.
+*Set `darkrib: true` and Ribbath generates CSS for the classes you use.*
+
+```html
+<h1 class="ios-large-title">Ayarlar</h1>
+<h2 class="ios-list-header">Genel</h2>
+<div class="ios-list">
+  <label class="ios-cell">
+    <span class="ios-cell-icon bg-orange">…</span>
+    <span class="ios-cell-title">Bildirimler</span>
+    <input type="checkbox" class="ios-switch" bind:checked={acik} />
+  </label>
+</div>
+```
+
+## Çıktılar / Outputs
+
+- `dist/`: tarayıcıya giden her şey. Statik sayfalar HTML'e çevrilmiş olarak burada.
+  Herhangi bir statik hostinge yüklenebilir.
+  *Everything the browser gets, deployable to any static host.*
+- `.rib/sunucu/`: SSR modülleri. `rib baslat` kullanır, tarayıcıya gitmez. *Server modules, never public.*
+
+## Bilinen sınırlar / Known limits
+
+- İlk yüklemede istemci, sunucunun HTML'ini aynı karede yeniden oluşturuyor (titreme olmaz). Gerçek hidrasyon henüz yok.
+  *No true hydration yet: the client re-renders the SSR HTML in the same frame.*
+- Paketleme yok, modüller `modulepreload` ile ayrı yükleniyor. `npm` paketleri istemcide henüz kullanılamıyor.
+  *No bundler yet: npm packages can't be used client-side.*
+- Geliştirmede değişiklik olunca sayfa tamamen yenileniyor (HMR yok). *Full reload in dev, no HMR.*
+- Geçiş animasyonu yönergeleri (`transition:`) henüz yok. *No transition directives yet.*
+
+## Test
+
+```
+npm test                         # derleyici + darkrib
+node test/e2e.mjs http://localhost:3000   # tarayıcı testi (Chrome/Edge gerekir)
+```
+
+## Lisans / License
+
+MIT

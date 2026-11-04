@@ -1,0 +1,18 @@
+{
+  "name": "darkrib",
+  "version": "0.1.0",
+  "description": "OLED koyu, iOS tarzı, Tailwind uyumlu utility CSS framework'ü / OLED-dark, iOS-style, Tailwind-compatible utility CSS",
+  "type": "module",
+  "bin": {
+    "darkrib": "bin/darkrib.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./tema": "./src/tema.js"
+  },
+  "keywords": ["css", "tailwind", "utility", "ios", "dark", "oled"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
+}

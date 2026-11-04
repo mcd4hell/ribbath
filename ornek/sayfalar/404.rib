@@ -1,0 +1,12 @@
+<script>
+  import { baslik } from 'ribbath';
+  export let url = null;
+  baslik('Bulunamadı · Ribbath');
+</script>
+
+<div class="flex min-h-[60dvh] flex-col items-center justify-center px-6 text-center">
+  <p class="text-footnote uppercase tracking-wide text-label-2">404</p>
+  <h1 class="mt-2 text-title-1">Bu sayfa yok</h1>
+  <p class="mt-2 max-w-xs text-body text-label-2">Adres yanlış yazılmış ya da sayfa kaldırılmış olabilir.</p>
+  <a href="/" class="ios-btn ios-btn-tinted mt-6">Ana sayfaya dön</a>
+</div>

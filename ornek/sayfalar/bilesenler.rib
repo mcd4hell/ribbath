@@ -1,0 +1,141 @@
+<script>
+  import { baslik, onMount } from 'ribbath';
+  import Bolum from '../bilesenler/Bolum.rib';
+  import Ikon from '../bilesenler/Ikon.rib';
+
+  baslik('Bileşenler · darkrib');
+
+  // Sınıf adları tam yazılmalı: darkrib yalnızca dosyada geçen sınıflar için CSS üretir.
+  const TINTLER = [
+    { ad: 'Mavi', sinif: 'tint-blue' },
+    { ad: 'Turuncu', sinif: 'tint-orange' },
+    { ad: 'Yeşil', sinif: 'tint-green' },
+    { ad: 'Pembe', sinif: 'tint-pink' },
+    { ad: 'Mor', sinif: 'tint-purple' },
+  ];
+  let tint = 'tint-blue';
+
+  let ayarlar = { canli: true, ssr: true, onYukleme: true, kucult: false };
+  let ses = 60;
+  let arama = '';
+  let uyari = false;
+  let sayfa = false;
+  let silindi = false;
+
+  const SINIFLAR = ['ios-nav', 'ios-tabbar', 'ios-list', 'ios-cell', 'ios-btn', 'ios-switch', 'ios-segmented', 'ios-search', 'ios-input', 'ios-slider', 'ios-progress', 'ios-spinner', 'ios-sheet', 'ios-alert', 'ios-badge', 'ios-card', 'material-chrome', 'text-large-title', 'pt-safe', 'rounded-ios'];
+  $: bulunan = SINIFLAR.filter((s) => s.includes(arama.trim().toLowerCase()));
+
+  onMount(() => {
+    const kapat = (e) => { if (e.key === 'Escape') { uyari = false; sayfa = false; } };
+    addEventListener('keydown', kapat);
+    return () => removeEventListener('keydown', kapat);
+  });
+</script>
+
+<div class={tint}>
+  <h1 class="ios-large-title pt-6 md:pt-12">Bileşenler</h1>
+  <p class="max-w-prose px-4 pb-5 text-callout text-label-2">
+    darkrib'in ios-* sınıfları. Vurgu rengini değiştirmek için tek bir sınıf yeter: tint-orange, tint-green...
+  </p>
+  <div class="ios-segmented mx-4 mb-9" role="group" aria-label="Vurgu rengi">
+    {#each TINTLER as t}
+      <button class="ios-segment" aria-pressed={String(tint === t.sinif)} on:click={() => (tint = t.sinif)}>{t.ad}</button>
+    {/each}
+  </div>
+
+  <Bolum baslik="Düğmeler">
+    <div class="ios-cell flex-wrap gap-3 py-4">
+      <button class="ios-btn">Dolu</button>
+      <button class="ios-btn ios-btn-tinted">Renkli</button>
+      <button class="ios-btn ios-btn-gray">Gri</button>
+      <button class="ios-btn ios-btn-plain">Düz</button>
+      <button class="ios-btn" disabled>Kapalı</button>
+    </div>
+    <div class="ios-cell py-4">
+      <button class="ios-btn ios-btn-lg ios-btn-block">Tam genişlik</button>
+    </div>
+  </Bolum>
+
+  <Bolum baslik="Anahtarlar" alt="Her satır bind:checked ile bir değişkene bağlı.">
+    <label class="ios-cell">
+      <span class="ios-cell-icon bg-orange"><Ikon ad="simsek" boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">Canlı yenileme</span>
+      <input type="checkbox" class="ios-switch" bind:checked={ayarlar.canli} />
+    </label>
+    <label class="ios-cell">
+      <span class="ios-cell-icon bg-blue"><Ikon ad="sunucu" boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">Sunucuda render</span>
+      <input type="checkbox" class="ios-switch" bind:checked={ayarlar.ssr} />
+    </label>
+    <label class="ios-cell">
+      <span class="ios-cell-icon bg-green"><Ikon ad="yol" boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">Ön yükleme</span>
+      <input type="checkbox" class="ios-switch" bind:checked={ayarlar.onYukleme} />
+    </label>
+    <label class="ios-cell">
+      <span class="ios-cell-icon bg-purple"><Ikon ad="paket" boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">Küçült</span>
+      <input type="checkbox" class="ios-switch" bind:checked={ayarlar.kucult} />
+    </label>
+  </Bolum>
+
+  <Bolum baslik="Kaydırıcı">
+    <div class="ios-cell gap-4">
+      <span class="text-label-2"><Ikon ad="eksi" boyut={18} /></span>
+      <input type="range" min="0" max="100" class="ios-slider" bind:value={ses} style="--v: {ses}%" aria-label="Seviye" />
+      <span class="text-label-2"><Ikon ad="arti" boyut={18} /></span>
+      <span class="w-9 text-right tabular-nums text-label-2">{ses}</span>
+    </div>
+    <div class="ios-cell">
+      <progress class="ios-progress" max="100" value={ses}></progress>
+    </div>
+  </Bolum>
+
+  <Bolum baslik="Arama" alt="{bulunan.length} sınıf bulundu.">
+    <div class="ios-cell py-2">
+      <input type="search" class="ios-search" bind:value={arama} placeholder="Sınıf ara" aria-label="Sınıf ara" />
+    </div>
+    {#each bulunan.slice(0, 6) as s (s)}
+      <div class="ios-cell"><code class="ios-cell-title text-subheadline">{s}</code></div>
+    {:else}
+      <div class="ios-cell text-label-2">"{arama}" ile eşleşen sınıf yok.</div>
+    {/each}
+  </Bolum>
+
+  <Bolum baslik="Uyarı ve sayfa">
+    <button class="ios-cell text-tint" on:click={() => (sayfa = true)}>Alttan sayfa aç</button>
+    <button class="ios-cell text-red" on:click={() => (uyari = true)}>Önbelleği sil...</button>
+    {#if silindi}
+      <div class="ios-cell text-label-2"><span class="ios-cell-title">Önbellek silindi.</span><span class="ios-cell-check"></span></div>
+    {/if}
+  </Bolum>
+
+  {#if uyari}
+    <div class="ios-backdrop" on:click={() => (uyari = false)}></div>
+    <div class="ios-alert" role="alertdialog" aria-modal="true" aria-labelledby="uyari-baslik">
+      <h2 id="uyari-baslik" class="ios-alert-title">Önbellek silinsin mi?</h2>
+      <p class="ios-alert-message">Derlenmiş sayfalar bir sonraki istekte yeniden oluşturulur.</p>
+      <div class="ios-alert-actions">
+        <button data-varsayilan on:click={() => (uyari = false)}>Vazgeç</button>
+        <button class="text-red" on:click={() => { silindi = true; uyari = false; }}>Sil</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if sayfa}
+    <div class="ios-backdrop" on:click={() => (sayfa = false)}></div>
+    <div class="ios-sheet md:right-auto md:left-1/2 md:w-[32rem] md:-translate-x-1/2" role="dialog" aria-modal="true" aria-labelledby="sayfa-baslik">
+      <div class="ios-grabber"></div>
+      <div class="flex items-center justify-between px-4 pb-4">
+        <span class="w-16"></span>
+        <h2 id="sayfa-baslik" class="text-headline">Yeni proje</h2>
+        <button class="ios-btn ios-btn-plain w-16 justify-end px-0 font-semibold" on:click={() => (sayfa = false)}>Bitti</button>
+      </div>
+      <div class="ios-list">
+        <div class="ios-cell"><span class="ios-cell-title">Şablon</span><span class="ios-cell-detail">ornek</span><span class="ios-chevron"></span></div>
+        <div class="ios-cell"><span class="ios-cell-title">darkrib</span><span class="ios-cell-detail">Açık</span></div>
+      </div>
+      <p class="px-8 text-footnote text-label-2">Terminalde: rib yeni benim-sitem</p>
+    </div>
+  {/if}
+</div>

@@ -1,0 +1,43 @@
+<script>
+  import { baslik } from 'ribbath';
+  import Bolum from '../bilesenler/Bolum.rib';
+  import Ikon from '../bilesenler/Ikon.rib';
+  baslik('Hakkında · Ribbath');
+
+  const ozellikler = [
+    { ikon: 'kod', renk: 'bg-blue', ad: 'Derlenen bileşenler', aciklama: '.rib dosyaları sanal DOM\'suz JavaScript\'e çevrilir.' },
+    { ikon: 'belge', renk: 'bg-orange', ad: 'Dosya tabanlı rotalar', aciklama: 'sayfalar/blog/[id].rib → /blog/:id' },
+    { ikon: 'sunucu', renk: 'bg-green', ad: 'Sunucuda render', aciklama: 'Sayfalar HTML olarak gelir, sonra canlanır.' },
+    { ikon: 'kalkan', renk: 'bg-indigo', ad: 'Sunucu verisi', aciklama: 'context="sunucu" blokları tarayıcıya gitmez.' },
+    { ikon: 'firca', renk: 'bg-pink', ad: 'darkrib', aciklama: 'Tailwind sınıf adları, OLED siyah, iOS bileşenleri.' },
+  ];
+  const komutlar = [
+    ['rib gelistir', 'canlı yenilemeli geliştirme sunucusu'],
+    ['rib derle', 'üretim derlemesi → dist/'],
+    ['rib baslat', 'üretim sunucusu'],
+    ['rib yeni', 'yeni proje'],
+  ];
+</script>
+
+<h1 class="ios-large-title pb-6 pt-6 md:pt-12">Hakkında</h1>
+
+<Bolum baslik="Özellikler">
+  {#each ozellikler as o}
+    <div class="ios-cell items-start">
+      <span class="ios-cell-icon mt-0.5 {o.renk}"><Ikon ad={o.ikon} boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">
+        <span class="block">{o.ad}</span>
+        <span class="ios-cell-subtitle">{o.aciklama}</span>
+      </span>
+    </div>
+  {/each}
+</Bolum>
+
+<Bolum baslik="Komutlar">
+  {#each komutlar as [k, a]}
+    <div class="ios-cell">
+      <code class="text-subheadline text-tint">{k}</code>
+      <span class="ios-cell-title text-right text-subheadline text-label-2">{a}</span>
+    </div>
+  {/each}
+</Bolum>
