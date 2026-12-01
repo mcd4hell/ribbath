@@ -133,6 +133,15 @@ await test('transition:/in:/out: yönergeleri ve değersiz kullanım', () => {
   ok(!/transition:fade|in:slide|out:fly/.test(ssr), 'SSR çıktısına geçiş niteliği sızdı');
 });
 
+await test('{@const} blok kapsamında yerel değer üretir', () => {
+  const src = '<script>let a = 1; let b = 2;</script>{#if a}{@const toplam = a + b}<b>{toplam}</b>{/if}';
+  const { js } = compile(src);
+  ok(js.includes('let toplam ='), '@const yerel değişken üretmedi');
+  ok(js.includes('toplam = (a + b)') || js.includes('toplam = a + b'), '@const güncellemesi yok');
+  const ssr = compile(src, { generate: 'ssr' }).js;
+  ok(ssr.includes('const toplam ='), 'SSR @const üretmedi');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`);
 process.exit(kaldi ? 1 : 0);

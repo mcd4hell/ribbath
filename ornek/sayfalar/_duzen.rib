@@ -6,6 +6,7 @@
 
   const sekmeler = [
     { yol: '/', ad: 'Ana sayfa', ikon: 'ev' },
+    { yol: '/pano', ad: 'Pano', ikon: 'cizgiler' },
     { yol: '/blog', ad: 'Blog', ikon: 'belge' },
     { yol: '/bilesenler', ad: 'Bileşenler', ikon: 'izgara' },
     { yol: '/hakkinda', ad: 'Hakkında', ikon: 'bilgi' },

@@ -13,6 +13,9 @@ npm install
 npm run dev            # http://localhost:3000 (ornek/ projesi)
 ```
 
+Örnek proje (`ornek/`) bir site değil, çalışan bir uygulama: **/pano** sayfası store, türetilmiş değer, anahtarlı liste, `{@const}`, `transition:` ve `use:` aksiyonunu birlikte kullanır; görevler tarayıcıda saklanır.
+*The example is a real app: `/pano` combines a store, derived values, keyed lists, `{@const}`, `transition:` and a `use:` action, persisted in the browser.*
+
 | Komut / Command | |
 |---|---|
 | `rib gelistir [klasör]` · `rib dev` | geliştirme sunucusu, canlı yenileme, SSR / dev server |
@@ -94,6 +97,7 @@ genel/                statik dosyalar, kökten sunulur / static files
 | `{#each liste as oge (oge.id)}…{/each}` | **anahtarlı** döngü: DOM düğümleri taşınır / keyed loop |
 | `{#await p}…{:then v}…{:catch e}…{/await}` | söz (promise) bekleme / await block |
 | `{@html metin}` | ham HTML. **Güvenilmeyen veriyle kullanma (XSS).** / raw HTML, never with untrusted input |
+| `{@const ad = ifade}` | bulunduğu blok kapsamında yerel değer; bağımlılık değişince güncellenir / block-scoped local value, recomputed on change |
 | `<slot/>` | içerik aktarımı / children |
 
 **Reaktivite kuralı / reactivity rule:** Güncelleme bir atama ile tetiklenir. `liste.push(x)` ekranı güncellemez,

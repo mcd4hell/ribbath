@@ -114,6 +114,20 @@ await ev(`[...document.querySelectorAll('.ios-alert-actions button')].find((b) =
 await sleep(80);
 check('uyarı → Sil', (await ev(`!document.querySelector('.ios-alert')`)) && (await all('.ios-cell-title')).includes('Önbellek silindi.'));
 
+console.log('pano');
+await git('/pano');
+check('pano: SSR başlık + ilerleme çubuğu', (await txt('h1')) === 'Pano' && (await ev(`!!document.querySelector('progress.ios-progress')`)));
+await ev(`(() => { const i = document.querySelector('input[type=text]'); i.value = 'E2E görevi'; i.dispatchEvent(new Event('input')); document.querySelector('form button[type=submit]').click(); })()`);
+await sleep(250);
+check('pano: görev eklendi', (await all('.ios-cell-title')).some((t) => t.includes('E2E görevi')));
+await ev(`[...document.querySelectorAll('.ios-segmented .ios-segment')].find((b) => b.textContent.trim().startsWith('Açık')).click()`);
+await sleep(200);
+check('pano: süzgeç (açık) listeyi daralttı', await ev(`document.body.textContent.includes('E2E görevi')`));
+await ev(`(() => { const i = document.querySelector('input[type=search]'); i.value = 'zzzz'; i.dispatchEvent(new Event('input')); })()`);
+await sleep(200);
+check('pano: arama boş durumu', await ev(`document.body.textContent.includes('için sonuç yok')`));
+await ev(`localStorage.removeItem('ribbath-pano')`);
+
 console.log('diğer');
 await git('/olmayan-sayfa');
 check('404 sayfası', (await txt('h1')) === 'Bu sayfa yok');

@@ -282,6 +282,13 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         out.c.push(`const ${cv} = $$mount(${n.name}, ${target}, ${a}, { ${entries.join(', ')} });`);
         if (dyn.length) out.u.push(`if ($$d & ${mask}) ${cv}.$set({ ${dyn.join(', ')} });`);
         out.d.push(`${cv}.$destroy();`);
+      } else if (n.type === 'Const') {
+        // {@const ad = ifade} — bulunduğu blok kapsamında yerel değer
+        const e = expr(n.expr, n.at, aliases);
+        out.c.push(`let ${n.name} = ${e.code};`);
+        if (e.mask) out.u.push(`if ($$d & ${e.mask}) ${n.name} = ${e.code};`);
+        aliases = new Map(aliases);
+        aliases.set(n.name, e.mask);
       } else if (n.type === 'If') {
         const a = anchor();
         let mask = 0;
@@ -381,7 +388,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       const [, kind, rest] = m;
       // class:aktif  ==  class:aktif={aktif}
       if (at.value === true && kind === 'class') at.value = [{ e: rest, at: n.at }];
-      if (at.value === true && kind !== 'on' && kind !== 'transition' && kind !== 'in' && kind !== 'out') {
+      if (at.value === true && kind !== 'on' && kind !== 'use' && kind !== 'transition' && kind !== 'in' && kind !== 'out') {
         fail(`"${at.name}" bir değer bekliyor`, n.at);
       }
       const valExpr = at.value === true ? null : at.value.length === 1 && at.value[0].e !== undefined ? at.value[0] : null;
@@ -485,6 +492,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         if (n.type === 'Text') out.push(`$$o += ${q(escHtml(n.data))};`);
         else if (n.type === 'Expr') out.push(`$$o += $$esc(${exprS(n.expr, n.at)});`);
         else if (n.type === 'Html') out.push(`$$o += $$s(${exprS(n.expr, n.at)});`);
+        else if (n.type === 'Const') out.push(`const ${n.name} = ${exprS(n.expr, n.at)};`);
         else if (n.type === 'Element') genElS(n, out, svg || n.name === 'svg');
         else if (n.type === 'Slot') out.push(`if ($$props.$$slot) $$o += $$props.$$slot();`);
         else if (n.type === 'If') {

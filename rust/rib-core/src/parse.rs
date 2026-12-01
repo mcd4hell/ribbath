@@ -388,6 +388,7 @@ pub enum AData {
     Text { data: String, ws: bool },
     Expr { expr: String, at: usize },
     Html { expr: String, at: usize },
+    Const { name: String, expr: String, at: usize },
     Element { name: String, attrs: Vec<Attr>, at: usize },
     Component { name: String, attrs: Vec<Attr>, at: usize },
     Slot { name: String, attrs: Vec<Attr>, at: usize },
@@ -991,6 +992,18 @@ fn handle_block(
         return Ok(());
     }
 
+    // @const
+    if let Some(rest) = match_kw_arg(body, "@const") {
+        if let Some((name, expr)) = split_const(rest) {
+            let expr_trim = trim_str(expr).to_string();
+            let off = find_offset(raw, name);
+            let node = arena_add(arena, AData::Const { name: name.to_string(), expr: expr_trim, at: at + 1 + off });
+            push_child(arena, stack, node);
+            return Ok(());
+        }
+        fail!(format!("Bilinmeyen blok: {{{}}}", body));
+    }
+
     // bilinmeyen blok
     if body.starts_with('#') || body.starts_with(':') || body.starts_with('/') || body.starts_with('@') {
         fail!(format!("Bilinmeyen blok: {{{}}}", body));
@@ -1044,6 +1057,30 @@ fn match_kw_arg<'a>(body: &'a str, kw: &str) -> Option<&'a str> {
         return Some(rest);
     }
     None
+}
+
+/// `/^@const\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*=\s*([\s\S]+)$/u`
+fn split_const(s: &str) -> Option<(&str, &str)> {
+    let first = s.chars().next()?;
+    if !(first.is_alphabetic() || first == '_' || first == '$') {
+        return None;
+    }
+    let mut end = first.len_utf8();
+    for (i, c) in s.char_indices().skip(1) {
+        if c.is_alphanumeric() || c == '_' || c == '$' {
+            end = i + c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let name = &s[..end];
+    let rest = s[end..].trim_start_matches(is_js_space_char);
+    let rest = rest.strip_prefix('=')?;
+    let expr = rest.trim_start_matches(is_js_space_char);
+    if expr.is_empty() {
+        return None;
+    }
+    Some((name, expr))
 }
 
 /// `/^:else\s+if\s+([\s\S]+)$/`
@@ -1226,6 +1263,7 @@ pub fn arena_to_json(a: &Arena, id: usize) -> Value {
         }
         AData::Expr { expr, at } => json!({ "type": "Expr", "expr": expr, "at": at }),
         AData::Html { expr, at } => json!({ "type": "Html", "expr": expr, "at": at }),
+        AData::Const { name, expr, at } => json!({ "type": "Const", "name": name, "expr": expr, "at": at }),
         AData::Element { name, attrs, at } => json!({ "type": "Element", "name": name, "attrs": attrs_json(attrs), "children": children(&node.children), "at": at }),
         AData::Component { name, attrs, at } => json!({ "type": "Component", "name": name, "attrs": attrs_json(attrs), "children": children(&node.children), "at": at }),
         AData::Slot { name, attrs, at } => json!({ "type": "Slot", "name": name, "attrs": attrs_json(attrs), "children": children(&node.children), "at": at }),

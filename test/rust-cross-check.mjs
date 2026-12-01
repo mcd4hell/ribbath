@@ -71,6 +71,8 @@ const SYN = [
   ['await-then', '{#await p then v}{v}{/await}'],
   ['await-then-noval', '{#await p then}ok{/await}'],
   ['html', '{@html ham}'],
+  ['const', '{#if a}{@const toplam = a + b}<b>{toplam}</b>{/if}{@const x = 1}{x}'],
+  ['const-hata', '{@const 1x = 2}'],
   ['attr-parts', '<a href="/x/{id}?q={q}" title="a {b} c" disabled={d} class="k {aktif}">t</a>'],
   ['attr-expr', '<button on:click={() => n++} class:aktif={n > 0} bind:value={x}>t</button>'],
   ['slot', '<div><slot/></div><slot name="x"/>'],

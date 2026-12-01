@@ -254,6 +254,8 @@ export function parseTemplate(src, dosya) {
         const t = top();
         if (t.type !== 'Branch' || t.owner.type !== 'Await') fail('Eşleşmeyen {/await}', at);
         stack.pop();
+      } else if ((m = /^@const\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*=\s*([\s\S]+)$/u.exec(body))) {
+        top().children.push({ type: 'Const', name: m[1], expr: m[2].trim(), at: at + 1 + raw.indexOf(m[1]) });
       } else if ((m = /^@html\s+([\s\S]+)$/.exec(body))) {
         top().children.push({ type: 'Html', expr: m[1].trim(), at: at + 1 + raw.indexOf(m[1]) });
       } else if (/^[#:/@]/.test(body)) {

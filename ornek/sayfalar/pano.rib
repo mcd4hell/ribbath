@@ -1,0 +1,165 @@
+<script>
+  // Pano: Ribbath ile yazılmış küçük ama gerçek bir uygulama.
+  // Gösterdiği dil özellikleri: store ($isler), türetilmiş değer ($:), {@const},
+  // anahtarlı {#each}, geçiş animasyonu (transition:), aksiyon (use:), bind:value.
+  import { baslik, onMount, tarayici } from 'ribbath';
+  import { isler, kalan, yeniId } from '../lib/isler.js';
+  import Ikon from '../bilesenler/Ikon.rib';
+
+  baslik('Pano · darkrib');
+
+  const ANAHTAR = 'ribbath-pano';
+  const SUZGECLER = [
+    { kimlik: 'hepsi', ad: 'Tümü' },
+    { kimlik: 'acik', ad: 'Açık' },
+    { kimlik: 'bitti', ad: 'Bitti' },
+  ];
+
+  let yeni = '';
+  let suzgec = 'hepsi';
+  let arama = '';
+  let yuklendi = false;
+
+  // use:odak — giriş alanına odaklan (parametresiz aksiyon)
+  function odakla(dugum) {
+    if (typeof dugum.focus === 'function') dugum.focus();
+  }
+
+  function ekle() {
+    const metin = yeni.trim();
+    if (!metin) return;
+    $isler = [...$isler, { id: yeniId(), metin, bitti: false }];
+    yeni = '';
+  }
+
+  const degistir = (id) => ($isler = $isler.map((i) => (i.id === id ? { ...i, bitti: !i.bitti } : i)));
+  const sil = (id) => ($isler = $isler.filter((i) => i.id !== id));
+  const bitenleriSil = () => ($isler = $isler.filter((i) => !i.bitti));
+
+  $: toplam = $isler.length;
+  $: bitti = toplam - $kalan;
+  $: oran = toplam ? Math.round((bitti / toplam) * 100) : 0;
+  $: gorunen = $isler.filter((i) => {
+    const suzgecTamam = suzgec === 'hepsi' || (suzgec === 'bitti') === i.bitti;
+    return suzgecTamam && i.metin.toLocaleLowerCase('tr').includes(arama.trim().toLocaleLowerCase('tr'));
+  });
+
+  // Kalıcılık: yalnızca tarayıcıda, yükleme bittikten sonra yaz.
+  onMount(() => {
+    try {
+      const kayit = localStorage.getItem(ANAHTAR);
+      if (kayit) {
+        const liste = JSON.parse(kayit);
+        if (Array.isArray(liste)) $isler = liste;
+      }
+    } catch {}
+    yuklendi = true;
+  });
+  $: if (tarayici && yuklendi) {
+    try { localStorage.setItem(ANAHTAR, JSON.stringify($isler)); } catch {}
+  }
+</script>
+
+<div class="px-4 pb-10">
+  <h1 class="ios-large-title pt-6 md:pt-12">Pano</h1>
+  <p class="max-w-prose pb-6 text-callout text-label-2">
+    Aynı depoyu ana sayfayla paylaşan bir görev panosu. Süzgeç, arama ve ilerleme
+    türetilmiş değerlerle hesaplanır; liste anahtarlıdır ve öğeler geçişle girer/çıkar.
+  </p>
+
+  <section class="ios-list mb-8" aria-label="İlerleme">
+    <div class="ios-cell flex-col items-stretch gap-2 py-4">
+      <div class="flex items-baseline justify-between">
+        <span class="text-headline">{bitti} / {toplam} tamamlandı</span>
+        <span class="tabular-nums text-title-2 font-semibold text-tint">{oran}%</span>
+      </div>
+      <progress class="ios-progress" max="100" value={oran} aria-label="Tamamlanma oranı"></progress>
+      <div class="flex gap-4 text-footnote text-label-2">
+        <span>{toplam} görev</span>
+        <span>{$kalan} açık</span>
+        <span>{bitti} bitti</span>
+      </div>
+    </div>
+  </section>
+
+  <form class="mb-4 flex gap-2" on:submit={(e) => { e.preventDefault(); ekle(); }}>
+    <input
+      class="ios-search min-w-0 flex-1"
+      type="text"
+      placeholder="Yeni görev yaz, Enter'a bas"
+      aria-label="Yeni görev"
+      bind:value={yeni}
+      use:odakla
+    />
+    <button class="ios-btn ios-btn-tinted shrink-0" type="submit" aria-label="Görevi ekle">
+      <Ikon ad="arti" boyut={20} kalinlik={2.2} />
+    </button>
+  </form>
+
+  <div class="ios-segmented mb-3" role="group" aria-label="Süzgeç">
+    {#each SUZGECLER as s (s.kimlik)}
+      <button
+        class="ios-segment"
+        type="button"
+        aria-pressed={String(suzgec === s.kimlik)}
+        on:click={() => (suzgec = s.kimlik)}
+      >{s.ad}{#if s.kimlik === 'acik'} ({$kalan}){/if}</button>
+    {/each}
+  </div>
+
+  <input
+    class="ios-search mb-5 w-full"
+    type="search"
+    placeholder="Görevlerde ara"
+    aria-label="Görevlerde ara"
+    bind:value={arama}
+  />
+
+  <div class="ios-list" aria-live="polite">
+    {#each gorunen as is (is.id)}
+      {@const etiket = is.bitti ? 'Tamamlandı' : 'Açık'}
+      {@const uzun = is.metin.length > 28}
+      <div class="ios-cell py-0 pl-2" transition:slide={{ duration: 180 }}>
+        <button
+          class="grid size-11 shrink-0 place-items-center"
+          type="button"
+          aria-label={is.bitti ? `Geri al: ${is.metin}` : `Tamamla: ${is.metin}`}
+          on:click={() => degistir(is.id)}
+        >
+          <span class="grid size-[22px] place-items-center rounded-full border-2 transition-colors {is.bitti ? 'border-tint bg-tint text-black' : 'border-label-3'}">
+            {#if is.bitti}<Ikon ad="tik" boyut={14} kalinlik={3} />{/if}
+          </span>
+        </button>
+        <span class="ios-cell-title min-w-0 py-[11px] transition-colors" class:text-label-3={is.bitti} class:line-through={is.bitti}>
+          <span class="block truncate" title={uzun ? is.metin : null}>{is.metin}</span>
+          <span class="block text-footnote text-label-3">{etiket}{#if uzun} · uzun metin{/if}</span>
+        </span>
+        <button
+          class="grid size-11 shrink-0 place-items-center text-red transition-opacity active:opacity-50"
+          type="button"
+          aria-label="Sil: {is.metin}"
+          on:click={() => sil(is.id)}
+        ><Ikon ad="cop" boyut={20} /></button>
+      </div>
+    {:else}
+      <div class="ios-cell text-label-2">
+        {#if toplam === 0}
+          <span class="ios-cell-title">Henüz görev yok. Yukarıdan ekle.</span>
+        {:else}
+          <span class="ios-cell-title">"{arama || SUZGECLER.find((s) => s.kimlik === suzgec).ad}" için sonuç yok.</span>
+        {/if}
+      </div>
+    {/each}
+  </div>
+
+  <div class="mt-6 flex items-center justify-between px-1">
+    <span class="text-footnote text-label-3">
+      {#if yuklendi}Tarayıcıya kaydedildi{:else}Kayıt hazırlanıyor{/if}
+    </span>
+    {#if bitti > 0}
+      <button class="ios-btn ios-btn-plain text-red" type="button" on:click={bitenleriSil}>
+        Bitenleri temizle ({bitti})
+      </button>
+    {/if}
+  </div>
+</div>
