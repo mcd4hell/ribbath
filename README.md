@@ -1,4 +1,4 @@
-# Ribbath
+﻿# Ribbath
 
 **TR** · Derlenen, sanal DOM kullanmayan web dili ve framework'ü. Svelte'in derleyici yaklaşımıyla
 Next.js'in dosya tabanlı yönlendirmesi ve sunucu tarafı render'ı bir arada. Yanında **darkrib** gelir:
@@ -86,6 +86,7 @@ genel/                statik dosyalar, kökten sunulur / static files
 | `on:click={fn}`, `on:submit\|preventDefault={fn}` | DOM olayı (`preventDefault`, `stopPropagation`, `self`, `once`, `capture`, `passive`) |
 | `<Bilesen on:degisti={(e) => e.detay} />` | bileşen olayı (`olayYayici()`) / component event |
 | `bind:value={x}`, `bind:checked={x}`, `bind:this={el}` | iki yönlü bağlama / two-way binding |
+| `use:aksiyon={param}` | Svelte tarzı aksiyon: `fn(node, param) -> { update?, destroy? }`, parametre değişince `update`, yok olunca `destroy` / Svelte-style action |
 | `class:aktif={kosul}`, `class:aktif` | koşullu sınıf / conditional class |
 | `{#if a}…{:else if b}…{:else}…{/if}` | koşul / conditional |
 | `{#each liste as oge, i}…{:else}…{/each}` | döngü / loop |
@@ -186,3 +187,13 @@ node test/e2e.mjs http://localhost:3000   # tarayıcı testi (Chrome/Edge gereki
 ## Lisans / License
 
 MIT
+
+
+
+## Rust altyapısı / Rust infrastructure
+
+Dil çekirdeği ayrıca **native Rust** olarak karşılığa sahip: [`rust/rib-core`](rust/rib-core).
+`.rib` şablon ayrıştırıcısı, kaynak bölme ve CSS kapsamlama JS ile **birebir aynı** çıktı üretir
+(`node test/rust-cross-check.mjs` → 68 kontrol, 0 fark). Node.js gerektirmeyen hafıza-güvenli
+native kütüphane + `rib-core` CLI; ayrıntı ve ölçülen performans notu için
+[rust/rib-core/README.md](rust/rib-core/README.md).

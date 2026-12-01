@@ -432,3 +432,13 @@ export function $$html(t, a, v) {
     d() { for (const n of nodes) $$rm(n); },
   };
 }
+
+/** use:aksiyon={param} — Svelte tarzý aksiyon.
+ *  fn(node, param) -> { update(p)?, destroy()? } ; parametre deðiþince update çaðrýlýr. */
+export function $$act(node, fn, param) {
+  const r = typeof fn === 'function' ? fn(node, param) || {} : {};
+  return {
+    u(p) { if (typeof r.update === 'function') r.update(p); },
+    x() { if (typeof r.destroy === 'function') r.destroy(); },
+  };
+}

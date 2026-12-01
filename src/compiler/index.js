@@ -1,4 +1,4 @@
-// Ribbath derleyicisi: .rib -> sanal DOM'suz, doğrudan DOM güncelleyen JS modülü.
+﻿// Ribbath derleyicisi: .rib -> sanal DOM'suz, doğrudan DOM güncelleyen JS modülü.
 //
 // Reaktivite derleme anında çözülür: her üst seviye `let` değişkenine bir bit atanır,
 // atamalar `$$i(bit, ...)` ile sarmalanır ve şablondaki her bağlama yalnızca
@@ -18,7 +18,7 @@ const BLOCK = /^(address|article|aside|blockquote|body|dd|details|dialog|div|dl|
 const PROPS = new Set(['value', 'checked', 'selected', 'muted', 'indeterminate']);
 const MODS = { preventDefault: 1, stopPropagation: 2, self: 4, once: 8, capture: 16, passive: 32 };
 
-const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss'];
+const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss', '$$act'];
 const SSR_HELPERS = ['$$ssrComponent', '$$esc', '$$escAttr', '$$ssrAttr', '$$ssrCls', '$$ne', '$$s', '$$sub'];
 
 function hash(str) {
@@ -412,6 +412,13 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         } else if (rest === 'this') {
           late.push(assign(v) + ';');
         } else fail(`Desteklenmeyen bağlama: bind:${rest} (value, checked, this desteklenir)`, n.at);
+      } else if (kind === 'use') {
+        // use:aksiyon={param} — Svelte tarzı aksiyon; fn(node, param) -> {update, destroy}
+        const param = valExpr ? expr(valExpr.e, valExpr.at, aliases) : { code: 'undefined', mask: 0 };
+        const h = nid('h');
+        c.push(`const ${h} = $$act(${v}, ${rest}, ${param.code});`);
+        if (param.mask) u.push(`if ($$d & ${param.mask}) ${h}.u(${param.code});`);
+        out.d.push(`${h}.x();`);
       } else {
         fail(`"${kind}:" yönergesi henüz desteklenmiyor`, n.at);
       }
@@ -573,3 +580,5 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     return { js, css, cls };
   }
 }
+
+
