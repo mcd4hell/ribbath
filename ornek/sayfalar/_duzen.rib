@@ -11,6 +11,7 @@
     { yol: '/bilesenler', ad: 'Bileşenler', ikon: 'izgara' },
     { yol: '/ui', ad: 'UI kit', ikon: 'paket' },
     { yol: '/hakkinda', ad: 'Hakkında', ikon: 'bilgi' },
+    { yol: '/giris', ad: 'Hesap', ikon: 'kullanici' },
   ];
   const aktif = (yol, k) => (k ? (yol === '/' ? k.pathname === '/' : k.pathname.startsWith(yol)) : false);
 </script>

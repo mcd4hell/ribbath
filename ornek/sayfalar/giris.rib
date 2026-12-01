@@ -1,0 +1,53 @@
+<script>
+  import { baslik, onMount } from 'ribbath';
+  import { navigate } from 'ribbath/router';
+  import Ikon from '../bilesenler/Ikon.rib';
+  import { mesaj, kimlik, giris, cikis, yukle } from '../lib/auth.js';
+
+  baslik('Giriş · Ribbath');
+
+  let eposta = '';
+  let sifre = '';
+  let girisDur = false;
+
+  onMount(() => { girisDur = !!kimlik || !!yukle(); });
+
+  const gonder = () => {
+    const sonuc = giris(eposta, sifre);
+    if (sonuc.ok) navigate('/');
+    else mesaj.set(sonuc.hata || 'Giriş başarısız.');
+  };
+</script>
+
+<h1 class="ios-large-title pb-6 pt-6 md:pt-12">Giriş</h1>
+
+{#if girisDur}
+  <section class="liquid ios-card" data-lg-depth="18" data-lg-strength="60" data-lg-cab="2">
+    <div class="ios-cell items-start">
+      <span class="ios-cell-icon bg-indigo"><Ikon ad="bilgi" boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">
+        <span class="block text-headline">{$kimlik}</span>
+        <span class="ios-cell-subtitle text-label-2">Bu cihazda kayıtlı hesabın.</span>
+      </span>
+    </div>
+    <button class="ios-btn ios-btn-gray ios-btn-block mt-5" on:click={() => { cikis(); navigate('/'); }}>Çıkış yap</button>
+  </section>
+{:else}
+  <form class="liquid ios-card" data-lg-depth="18" data-lg-strength="60" data-lg-cab="2" on:submit|preventDefault={gonder}>
+    <h2 class="text-headline">Hesabına giriş yap</h2>
+    <p class="mt-2 text-callout text-label-2">E-posta ve şifrenle devam et.</p>
+
+    <label class="mt-5 block">
+      <span class="block text-footnote text-label-2">E-posta</span>
+      <input class="ios-input mt-2" type="email" bind:value={eposta} placeholder="ornek@example.com" required />
+    </label>
+    <label class="mt-4 block">
+      <span class="block text-footnote text-label-2">Şifre</span>
+      <input class="ios-input mt-2" type="password" bind:value={sifre} placeholder="Şifre" required />
+    </label>
+
+    <p class="mt-4 text-callout text-red">{$mesaj}</p>
+
+    <button class="ios-btn ios-btn-tinted liquid ios-btn-block mt-6" type="submit">Giriş yap</button>
+  </form>
+{/if}

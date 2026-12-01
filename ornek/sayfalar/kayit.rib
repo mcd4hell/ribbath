@@ -1,0 +1,64 @@
+<script>
+  import { baslik, onMount } from 'ribbath';
+  import { navigate } from 'ribbath/router';
+  import Ikon from '../bilesenler/Ikon.rib';
+  import { mesaj, kimlik, olustur, yukle, cikis } from '../lib/auth.js';
+
+  baslik('Kayıt · Ribbath');
+
+  let ad = '';
+  let eposta = '';
+  let sifre = '';
+  let sifreTekrar = '';
+  let kayitDur = false;
+
+  onMount(() => { kayitDur = !!kimlik || !!yukle(); });
+
+  const gonder = () => {
+    if (sifre !== sifreTekrar) {
+      mesaj.set('Şifreler eşleşmiyor.');
+      return;
+    }
+    const sonuc = olustur(ad, eposta, sifre);
+    if (sonuc.ok) navigate('/');
+    else mesaj.set(sonuc.hata || 'Kayıt başarısız.');
+  };
+</script>
+
+<h1 class="ios-large-title pb-6 pt-6 md:pt-12">Kayıt</h1>
+
+{#if kayitDur}
+  <p class="liquid ios-card" data-lg-depth="18" data-lg-strength="60" data-lg-cab="2">
+    <span class="ios-cell-title">
+      <span class="block text-headline">{$kimlik}</span>
+      <span class="ios-cell-subtitle text-label-2">Bu cihazda kayıtlı hesabın.</span>
+    </span>
+    <button class="ios-btn ios-btn-gray ios-btn-block mt-5" on:click={() => { cikis(); navigate('/'); }}>Çıkış yap</button>
+  </p>
+{:else}
+  <form class="liquid ios-card" data-lg-depth="18" data-lg-strength="60" data-lg-cab="2" on:submit|preventDefault={gonder}>
+    <h2 class="text-headline">Yeni hesap</h2>
+    <p class="mt-2 text-callout text-label-2">Birkaç saniyede hazır. Kayıt tarayıcıda kalıcı olur.</p>
+
+    <label class="mt-5 block">
+      <span class="block text-footnote text-label-2">Ad</span>
+      <input class="ios-input mt-2" type="text" bind:value={ad} placeholder="Ad Soyad" required />
+    </label>
+    <label class="mt-4 block">
+      <span class="block text-footnote text-label-2">E-posta</span>
+      <input class="ios-input mt-2" type="email" bind:value={eposta} placeholder="ornek@example.com" required />
+    </label>
+    <label class="mt-4 block">
+      <span class="block text-footnote text-label-2">Şifre</span>
+      <input class="ios-input mt-2" type="password" bind:value={sifre} placeholder="En az 4 karakter" required />
+    </label>
+    <label class="mt-4 block">
+      <span class="block text-footnote text-label-2">Şifre tekrar</span>
+      <input class="ios-input mt-2" type="password" bind:value={sifreTekrar} placeholder="Şifre tekrar" required />
+    </label>
+
+    <p class="mt-4 text-callout text-red">{$mesaj}</p>
+
+    <button class="ios-btn ios-btn-tinted liquid ios-btn-block mt-6" type="submit">Kayıt ol</button>
+  </form>
+{/if}

@@ -144,6 +144,13 @@ It is a separate crate and CLI (`parse-template`, `split-source`, `scope-css`, `
 not yet linked into the JS build pipeline — see the honest performance note in
 [`rust/rib-core/README.md`](rust/rib-core/README.md).
 
+## Auth
+
+Full register + login in the example app (`ornek/lib/auth.js`, `/giris`, `/kayit`):
+validation (email format, password length, confirm), login (`{ ok, error }`), logout and
+session restore on mount (`yukle`). Registered credentials are kept in localStorage
+(demo hash).
+
 ## Known limits
 
 - No true hydration: the client rebuilds the SSR HTML in the same frame.

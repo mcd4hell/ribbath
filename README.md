@@ -215,6 +215,23 @@ Veri nitelikleriyle ayarlanabilir: `data-lg-depth`, `data-lg-strength`, `data-lg
 
 `node test/screenshots.mjs` ile yeniden üretilir / regenerate with that script.
 
+## Kimlik / Auth
+
+Örnek uygulamada tam kayıt + giriş sistemi (`ornek/lib/auth.js`, `/giris`, `/kayit`):
+kayıt doğrulaması (e-posta biçimi, şifre uzunluğu, çift şifre), giriş (`{ ok, hata }`),
+çıkış ve sayfa açılışında oturum geri yükleme (`yukle`). Kayıtlar localStorage'da
+şifreli-uygulamaca (demo hash) tutulur.
+
+## Benzer çalışmalar / Prior art
+
+- [nikdelvin/liquid-glass](https://github.com/nikdelvin/liquid-glass) (MIT) — SVG displacement haritası + `backdrop-filter` temelli iOS 26 cam efekti; Ribbath bu yöntemin temelini kullandı.
+- [PallavAg/liquid-glass-web-react](https://github.com/PallavAg/liquid-glass-web-react) — Apple tarzı liquid glass (React), cross-browser SVG displacement refraction over live DOM; `backdrop-filter` Chromium sürümünde.
+- [LeonardSEO/liquid-glass-react](https://github.com/LeonardSEO/liquid-glass-react) — gerçek Apple cam kenar kırılması, tek SVG `feDisplacementMap`, WebGL yok, ~5 KB.
+- [rizzytoday/liquid-glass](https://github.com/rizzytoday/liquid-glass) — optik kırılma: canvas ile displacement haritası, üç RGB geçişi, sıfır bağımlılık.
+- [open-glass-ui](https://github.com/moekoelueker/open-glass-ui) — React ve web için açık Liquid Glass UI sistemi, CSS-first malzemeler, sıfır runtime bağımlılığı.
+
+Rubbath’in sıralaması: gerçek kırılma (`feDisplacementMap` + renk ayrışması) + derlenmiş framework + sanal DOM yokluğu. Benzer sistemler mevcut; Ribbath'in ayrı tasarımı derlenmiş `.rib` akışında bu efekti runtime bağımlılığı olmadan sunmak.
+
 ## Bilinen sınırlar / Known limits
 
 - İlk yüklemede istemci, sunucunun HTML'ini aynı karede yeniden oluşturuyor (titreme olmaz). Gerçek hidrasyon henüz yok.
