@@ -19,6 +19,7 @@
   let suzgec = 'hepsi';
   let arama = '';
   let yuklendi = false;
+  let aciklarUstte = false;
 
   // use:odak — giriş alanına odaklan (parametresiz aksiyon)
   function odakla(dugum) {
@@ -43,6 +44,8 @@
     const suzgecTamam = suzgec === 'hepsi' || (suzgec === 'bitti') === i.bitti;
     return suzgecTamam && i.metin.toLocaleLowerCase('tr').includes(arama.trim().toLocaleLowerCase('tr'));
   });
+  // Sıralama: açıklar üstte. Anahtarlı liste + animate:flip ile satırlar yumuşak taşınır.
+  $: sirali = aciklarUstte ? [...gorunen].sort((a, b) => Number(a.bitti) - Number(b.bitti)) : gorunen;
 
   // Kalıcılık: yalnızca tarayıcıda, yükleme bittikten sonra yaz.
   onMount(() => {
@@ -96,15 +99,23 @@
     </button>
   </form>
 
-  <div class="ios-segmented mb-3" role="group" aria-label="Süzgeç">
-    {#each SUZGECLER as s (s.kimlik)}
-      <button
-        class="ios-segment"
-        type="button"
-        aria-pressed={String(suzgec === s.kimlik)}
-        on:click={() => (suzgec = s.kimlik)}
-      >{s.ad}{#if s.kimlik === 'acik'} ({$kalan}){/if}</button>
-    {/each}
+  <div class="mb-3 flex items-center justify-between gap-3">
+    <div class="ios-segmented flex-1" role="group" aria-label="Süzgeç">
+      {#each SUZGECLER as s (s.kimlik)}
+        <button
+          class="ios-segment"
+          type="button"
+          aria-pressed={String(suzgec === s.kimlik)}
+          on:click={() => (suzgec = s.kimlik)}
+        >{s.ad}{#if s.kimlik === 'acik'} ({$kalan}){/if}</button>
+      {/each}
+    </div>
+    <button
+      class="ios-btn ios-btn-gray shrink-0"
+      type="button"
+      aria-pressed={String(aciklarUstte)}
+      on:click={() => (aciklarUstte = !aciklarUstte)}
+    >Açıklar üstte</button>
   </div>
 
   <input
@@ -116,10 +127,10 @@
   />
 
   <div class="ios-list" aria-live="polite">
-    {#each gorunen as is (is.id)}
+    {#each sirali as is (is.id)}
       {@const etiket = is.bitti ? 'Tamamlandı' : 'Açık'}
       {@const uzun = is.metin.length > 28}
-      <div class="ios-cell py-0 pl-2" transition:slide={{ duration: 180 }}>
+      <div class="ios-cell py-0 pl-2" transition:slide={{ duration: 180 }} animate:flip>
         <button
           class="grid size-11 shrink-0 place-items-center"
           type="button"

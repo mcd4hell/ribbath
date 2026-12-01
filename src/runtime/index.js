@@ -306,7 +306,7 @@ export function $$each(t, a, get, fac, mask, elseFac) {
  * Anahtarlı liste: öğeler anahtarlarına göre eşlenir, DOM düğümleri yeniden
  * oluşturulmak yerine taşınır (sıralama, araya ekleme, silme).
  */
-export function $$eachK(t, a, get, fac, mask, elseFac, keyFn) {
+export function $$eachK(t, a, get, fac, mask, elseFac, keyFn, flip) {
   let map = new Map();
   let order = [];
   let els = null;
@@ -330,7 +330,18 @@ export function $$eachK(t, a, get, fac, mask, elseFac, keyFn) {
       n = next;
     }
   };
+  const ilkOge = (b) => {
+    let n = b.s.nextSibling;
+    while (n && n !== b.e) {
+      if (n.nodeType === 1) return n;
+      n = n.nextSibling;
+    }
+    return null;
+  };
   const build = (list) => {
+    // FLIP: ölç → taşı → ters çevir → oynat
+    const once = flip ? new Map() : null;
+    if (flip) for (const b of order) { const el = ilkOge(b); if (el) once.set(b, el.getBoundingClientRect()); }
     const next = new Map();
     const nextOrder = [];
     list.forEach((v, k) => {
@@ -358,6 +369,24 @@ export function $$eachK(t, a, get, fac, mask, elseFac, keyFn) {
     }
     map = next;
     order = blocks;
+    if (flip) {
+      for (const b of order) {
+        const el = ilkOge(b);
+        const r0 = once.get(b);
+        if (!el || !r0) continue;
+        const r1 = el.getBoundingClientRect();
+        const dx = r0.left - r1.left;
+        const dy = r0.top - r1.top;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          try {
+            el.animate(
+              [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+              { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+            );
+          } catch {}
+        }
+      }
+    }
   };
   build(toArr(get()));
   if (!order.length && elseFac) els = elseFac(t, a);

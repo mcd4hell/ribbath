@@ -71,6 +71,7 @@ const SYN = [
   ['await-then', '{#await p then v}{v}{/await}'],
   ['await-then-noval', '{#await p then}ok{/await}'],
   ['html', '{@html ham}'],
+  ['animate', '{#each l as x (x.id)}<p animate:flip class:secili={x.a}>{x.ad}</p>{/each}'],
   ['const', '{#if a}{@const toplam = a + b}<b>{toplam}</b>{/if}{@const x = 1}{x}'],
   ['const-hata', '{@const 1x = 2}'],
   ['attr-parts', '<a href="/x/{id}?q={q}" title="a {b} c" disabled={d} class="k {aktif}">t</a>'],

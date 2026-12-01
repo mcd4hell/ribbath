@@ -142,6 +142,13 @@ await test('{@const} blok kapsamında yerel değer üretir', () => {
   ok(ssr.includes('const toplam ='), 'SSR @const üretmedi');
 });
 
+await test('animate: anahtarlı listede FLIP bayrağı açar', () => {
+  const src = '<script>let l = [1];</script>{#each l as x (x)}<p animate:flip>{x}</p>{/each}';
+  const { js } = compile(src);
+  ok(/,\s*true\);/.test(js), 'FLIP bayragi $$eachK icin gecmedi');
+  ok(!/animate:/.test(js), 'animate: çıktıya sızdı');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`);
 process.exit(kaldi ? 1 : 0);

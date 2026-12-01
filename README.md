@@ -91,6 +91,7 @@ genel/                statik dosyalar, kökten sunulur / static files
 | `bind:value={x}`, `bind:checked={x}`, `bind:this={el}` | iki yönlü bağlama / two-way binding |
 | `use:aksiyon={param}` | Svelte tarzı aksiyon: `fn(node, param) -> { update?, destroy? }`, parametre değişince `update`, yok olunca `destroy` / Svelte-style action |
 | `transition:ad={p}`, `in:ad={p}`, `out:ad={p}` | geçiş animasyonu: `fade`, `slide`, `fly`, `scale`, `blur` + özel `fn(el,p)`; `p.duration/delay/easing`, çıkış-animasyonu ile kaldırma / transitions (Web Animations API) |
+| `animate:flip` | anahtarlı `{#each}` içinde sıra değişince satırlar FLIP ile kayar / FLIP animation when a keyed list reorders |
 | `class:aktif={kosul}`, `class:aktif` | koşullu sınıf / conditional class |
 | `{#if a}…{:else if b}…{:else}…{/if}` | koşul / conditional |
 | `{#each liste as oge, i}…{:else}…{/each}` | döngü / loop |

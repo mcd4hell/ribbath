@@ -120,6 +120,10 @@ check('pano: SSR başlık + ilerleme çubuğu', (await txt('h1')) === 'Pano' && 
 await ev(`(() => { const i = document.querySelector('input[type=text]'); i.value = 'E2E görevi'; i.dispatchEvent(new Event('input')); document.querySelector('form button[type=submit]').click(); })()`);
 await sleep(250);
 check('pano: görev eklendi', (await all('.ios-cell-title')).some((t) => t.includes('E2E görevi')));
+const onceSatirlar = (await all('.ios-cell-title')).slice().sort();
+await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Açıklar üstte')).click()`);
+await sleep(350);
+check('pano: animate:flip sıralaması satırları koruyor', JSON.stringify((await all('.ios-cell-title')).slice().sort()) === JSON.stringify(onceSatirlar));
 await ev(`[...document.querySelectorAll('.ios-segmented .ios-segment')].find((b) => b.textContent.trim().startsWith('Açık')).click()`);
 await sleep(200);
 check('pano: süzgeç (açık) listeyi daralttı', await ev(`document.body.textContent.includes('E2E görevi')`));

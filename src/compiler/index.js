@@ -184,7 +184,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     if (n.type === 'Text') return true;
     if (n.type !== 'Element') return false;
     for (const a of n.attrs) {
-      if (/^(on|bind|class|use|transition|in|out):/.test(a.name)) return false;
+      if (/^(on|bind|class|use|transition|in|out|animate):/.test(a.name)) return false;
       if (a.value !== true && a.value.some((p) => p.e !== undefined)) return false;
     }
     return n.children.every(isStatic);
@@ -266,7 +266,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
             entries.push(`${q('$$on:' + ev[1])}: ${expr(ve.e, ve.at, aliases).code}`);
             continue;
           }
-          if (/^(on|bind|class|use):/.test(at.name)) fail(`Bileşenlerde "${at.name}" desteklenmiyor; değeri prop olarak geçin`, n.at);
+          if (/^(on|bind|class|use|animate):/.test(at.name)) fail(`Bileşenlerde "${at.name}" desteklenmiyor; değeri prop olarak geçin`, n.at);
           const v = attrValue(at.value, aliases);
           const js = v.js ?? (v.bool ? 'true' : q(v.str));
           entries.push(`${q(at.name)}: ${js}`);
@@ -312,7 +312,9 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         const b = nid('b');
         if (n.key) {
           const key = expr(n.key, n.at, inner);
-          out.c.push(`const ${b} = $$eachK(${target}, ${a}, () => (${list.code}), ${fac}, ${list.mask}, ${els}, (${n.pattern}, ${n.index || '$$k'}) => (${key.code}));`);
+          // animate: → anahtarlı listede FLIP (yalnızca sıra/konum değişince)
+          const flip = n.body.children.some((c) => c.attrs && c.attrs.some((at) => at.name.startsWith('animate:')));
+          out.c.push(`const ${b} = $$eachK(${target}, ${a}, () => (${list.code}), ${fac}, ${list.mask}, ${els}, (${n.pattern}, ${n.index || '$$k'}) => (${key.code})${flip ? ', true' : ''});`);
         } else {
           out.c.push(`const ${b} = $$each(${target}, ${a}, () => (${list.code}), ${fac}, ${list.mask}, ${els});`);
         }
@@ -371,7 +373,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     const inputType = typeAttr ? typeAttr.value.map((p) => p.s).join('') : '';
 
     for (const at of n.attrs) {
-      const m = /^(on|bind|class|use|transition|in|out):(.+)$/.exec(at.name);
+      const m = /^(on|bind|class|use|transition|in|out|animate):(.+)$/.exec(at.name);
       if (!m) {
         if (at.name === 'class') { classAttr = at; continue; }
         const val = attrValue(at.value, aliases);
@@ -388,7 +390,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       const [, kind, rest] = m;
       // class:aktif  ==  class:aktif={aktif}
       if (at.value === true && kind === 'class') at.value = [{ e: rest, at: n.at }];
-      if (at.value === true && kind !== 'on' && kind !== 'use' && kind !== 'transition' && kind !== 'in' && kind !== 'out') {
+      if (at.value === true && kind !== 'on' && kind !== 'use' && kind !== 'animate' && kind !== 'transition' && kind !== 'in' && kind !== 'out') {
         fail(`"${at.name}" bir değer bekliyor`, n.at);
       }
       const valExpr = at.value === true ? null : at.value.length === 1 && at.value[0].e !== undefined ? at.value[0] : null;
@@ -437,6 +439,8 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         c.push(`$$trans(${v}, ${trName}, ${param.code}, ${q(mode)});`);
         // parametre değişince gelecekteki out'u etkiler; basitçe out kancasını yeniden kur
         if (param.mask) u.push(`if ($$d & ${param.mask}) $$trans(${v}, ${trName}, ${param.code}, ${q(mode)});`);
+      } else if (kind === 'animate') {
+        // animate:ad — {#each} düzeyinde FLIP olarak uygulanır (aşağıya bakın)
       } else {
         fail(`"${kind}:" yönergesi henüz desteklenmiyor`, n.at);
       }
@@ -518,7 +522,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
           if (n.then) { out.push(n.then.value ? `let ${n.then.value} = ${pv};` : ''); genS(n.then.children, out, svg); }
           out.push('} }');
         } else if (n.type === 'Component') {
-          const entries = n.attrs.filter((at) => !/^(on|bind|class|use|transition|in|out):/.test(at.name)).map((at) => {
+          const entries = n.attrs.filter((at) => !/^(on|bind|class|use|transition|in|out|animate):/.test(at.name)).map((at) => {
             const v = attrValue(at.value, new Map());
             return `${q(at.name)}: ${v.js ?? (v.bool ? 'true' : q(v.str))}`;
           });
@@ -539,7 +543,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       const toggles = [];
       let bindValue = null, bindChecked = null;
       for (const at of n.attrs) {
-        const m = /^(on|bind|class|use|transition|in|out):(.+)$/.exec(at.name);
+        const m = /^(on|bind|class|use|transition|in|out|animate):(.+)$/.exec(at.name);
         if (m && m[1] === 'class' && at.value === true) at.value = [{ e: m[2], at: n.at }];
         const ve = at.value !== true && at.value.length === 1 && at.value[0].e !== undefined ? at.value[0] : null;
         if (m) {
@@ -599,6 +603,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     return { js, css, cls };
   }
 }
+
 
 
 
