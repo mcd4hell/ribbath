@@ -160,6 +160,14 @@ Ayrıntılar: [darkrib/README.md](darkrib/README.md). Kısaca: `rib.config.js` i
 Ribbath projedeki sınıfları tarar ve yalnızca kullanılanlar için CSS üretir.
 *Set `darkrib: true` and Ribbath generates CSS for the classes you use.*
 
+### Sıvı cam / Liquid Glass
+
+`.liquid` sınıfı, iOS 26 tarzı gerçek cam kırılımı uygular: çalışma zamanı her öğenin ölçüsüne ve köşe yarıçapına göre SVG yer değiştirme haritası üretir, `feDisplacementMap` + renk ayrışması (kromatik aberasyon) ile `backdrop-filter: url(...)` olarak uygular; `ResizeObserver` ile yeniden boyutta güncellenir. `backdrop-filter: url()` desteklenmeyen tarayıcılarda blur/fallback CSS devreye girer. Camın okunması için düzen arkasına `dr-aurora` ortam katmanı eklenir.
+
+Veri nitelikleriyle ayarlanabilir: `data-lg-depth`, `data-lg-strength`, `data-lg-cab`, `data-lg-blur`, `data-lg-saturate`, `data-lg-brightness`. Çalışma zamanı ayrıca `liquid(node, secenek)` eylemini dışa aktarır.
+
+*The `.liquid` class applies a real iOS 26-style refraction: the runtime generates a per-element SVG displacement map and applies it via `backdrop-filter: url(...)` with chromatic aberration, updating on resize. Falls back to blur where `backdrop-filter: url()` is unsupported. Attribution: inspired by [nikdelvin/liquid-glass](https://github.com/nikdelvin/liquid-glass) (MIT).*
+
 ```html
 <h1 class="ios-large-title">Ayarlar</h1>
 <h2 class="ios-list-header">Genel</h2>

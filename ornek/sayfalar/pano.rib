@@ -70,7 +70,7 @@
     türetilmiş değerlerle hesaplanır; liste anahtarlıdır ve öğeler geçişle girer/çıkar.
   </p>
 
-  <section class="ios-list mb-8" aria-label="İlerleme">
+  <section class="ios-list liquid mb-8" aria-label="İlerleme" data-lg-depth="18" data-lg-strength="60" data-lg-cab="2">
     <div class="ios-cell flex-col items-stretch gap-2 py-4">
       <div class="flex items-baseline justify-between">
         <span class="text-headline">{bitti} / {toplam} tamamlandı</span>
@@ -94,7 +94,7 @@
       bind:value={yeni}
       use:odakla
     />
-    <button class="ios-btn ios-btn-tinted shrink-0" type="submit" aria-label="Görevi ekle">
+    <button class="ios-btn ios-btn-tinted liquid shrink-0" type="submit" aria-label="Görevi ekle" data-lg-depth="12" data-lg-strength="60" data-lg-cab="3">
       <Ikon ad="arti" boyut={20} kalinlik={2.2} />
     </button>
   </form>
@@ -111,10 +111,11 @@
       {/each}
     </div>
     <button
-      class="ios-btn ios-btn-gray shrink-0"
+      class="ios-btn ios-btn-gray liquid shrink-0"
       type="button"
       aria-pressed={String(aciklarUstte)}
       on:click={() => (aciklarUstte = !aciklarUstte)}
+      data-lg-depth="12" data-lg-strength="60" data-lg-cab="2"
     >Açıklar üstte</button>
   </div>
 

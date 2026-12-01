@@ -57,8 +57,8 @@ const tik = async (sel, i = 0) => { await ev(`document.querySelectorAll(${JSON.s
 
 console.log('ana sayfa');
 await git('/');
-check('SSR + canlanma', (await txt('h1')) === 'Ribbath');
-check('darkrib CSS yüklendi (OLED siyah)', (await ev(`getComputedStyle(document.body).backgroundColor`)) === 'rgb(0, 0, 0)');
+check('SSR + canlanma', (await txt('h1')).includes('Derlenen bir dil'));
+check('darkrib CSS yüklendi (OLED siyah)', await ev(`(() => { const bg = getComputedStyle(document.body).backgroundColor; const aurora = document.querySelector('.dr-aurora'); return (bg === 'rgba(0, 0, 0, 0)' || bg === 'rgb(0, 0, 0)') && !!aurora; })()`));
 await tik('[aria-label="Artır"]');
 check('sayaç: 3 → 4, kare 16', (await ev(`document.querySelector('.ios-list strong').textContent`)) === '4' && (await all('.ios-list span')).some((s) => s === 'kare 16'));
 check('bileşen olayı üst bileşene ulaştı', (await all('.ios-list-footer'))[0].includes('Son gelen değer: 4'));

@@ -91,6 +91,16 @@ The example ships a small, dependency-free component set written in `.rib`:
 
 ![UI kit](docs/screens/ui-desktop.png)
 
+## darkrib & Liquid Glass
+
+Set `darkrib: true` in `rib.config.js` and Ribbath generates utility/component CSS for the classes you use. The UI is OLED-dark and iOS-styled.
+
+`.liquid` applies a real iOS 26-style glass refraction: the runtime measures each element and generates an SVG displacement map (`feDisplacementMap` + chromatic aberration), applied through `backdrop-filter: url(...)`. It updates on resize via `ResizeObserver` and falls back to blur where `backdrop-filter: url()` is unsupported. A `.dr-aurora` ambient layer sits behind content so the glass has color to refract.
+
+Tunable via data attributes: `data-lg-depth`, `data-lg-strength`, `data-lg-cab`, `data-lg-blur`, `data-lg-saturate`, `data-lg-brightness`. The runtime also exports `liquid(node, options)`.
+
+Inspired by [nikdelvin/liquid-glass](https://github.com/nikdelvin/liquid-glass) (MIT).
+
 ## API
 
 English names are the primary surface; the Turkish names remain as aliases.

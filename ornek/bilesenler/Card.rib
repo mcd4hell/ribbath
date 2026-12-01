@@ -6,7 +6,7 @@
   export let tone = '';
 </script>
 
-<section class="ios-card {tone}">
+<section class="liquid rounded-[28px] p-5 {tone}" data-lg-depth="16" data-lg-strength="64" data-lg-cab="2">
   {#if title || subtitle}
     <header class="px-4 pt-4">
       {#if title}<h3 class="text-headline">{title}</h3>{/if}

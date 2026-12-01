@@ -20,7 +20,7 @@
 
 {#if open}
   <div class="ios-backdrop" on:click={close}></div>
-  <div class="ios-sheet" role="dialog" aria-modal="true" transition:fly={{ y: 260, duration: 220 }}>
+  <div class="liquid ios-sheet" role="dialog" aria-modal="true" transition:fly={{ y: 260, duration: 220 }} data-lg-depth="20" data-lg-strength="60" data-lg-cab="2">
     <div class="ios-grabber"></div>
     <div class="flex items-center justify-between px-4 pb-3">
       <span class="w-16"></span>

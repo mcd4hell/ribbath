@@ -249,6 +249,7 @@ r(/^bg-(.+)$/, (m) => {
   return c && `background-color:${c}`;
 });
 r(/^(from|via|to)-(.+)$/, (m) => { const c = renk(m[2]); return c && `--dr-${m[1]}:${c}`; });
+r(/^bg-clip-(text|border|padding|content)$/, (m) => `-webkit-background-clip:${m[1]};background-clip:${m[1]}`);
 r(/^tint-(.+)$/, (m) => { const c = renk(m[1]); return c && `--dr-tint:${c}`; });
 r(/^(fill|stroke)-(.+)$/, (m) => {
   if (m[1] === 'stroke' && /^\d+$/.test(m[2])) return `stroke-width:${m[2]}`;

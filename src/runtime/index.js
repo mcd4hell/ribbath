@@ -538,3 +538,132 @@ export function $$trans(el, name, params, mode = 'both') {
   }
 }
 
+// ---- Liquid Glass ----------------------------------------------------------
+// Apple'ın iOS 26 cam efekti: SVG yer değiştirme haritası + backdrop-filter.
+// Yöntem: nikdelvin/liquid-glass (MIT) — https://github.com/nikdelvin/liquid-glass
+// Bir öğeye `class="liquid"` ver; gerisini bu kod yapar (ölçü, kenar kırılması,
+// renk ayrışması, yeniden boyutlandırma). Desteklenmezse CSS yedeği devreye girer.
+
+const __lgDestek = (() => {
+  if (!tarayici) return false;
+  try {
+    const t = document.createElement('div');
+    t.style.cssText = 'backdrop-filter:url(#x)';
+    return t.style.backdropFilter === 'url(#x)' || t.style.backdropFilter === 'url("#x")';
+  } catch {
+    return false;
+  }
+})();
+
+function __lgHarita({ width, height, radius, depth }) {
+  const d = Math.max(1, Math.min(depth, Math.min(width, height) / 4));
+  const svg = `<svg height="${height}" width="${width}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+    <style>.mix{mix-blend-mode:screen}</style>
+    <defs>
+      <linearGradient id="Y" x1="0" x2="0" y1="${Math.ceil((radius / height) * 15)}%" y2="${Math.floor(100 - (radius / height) * 15)}%">
+        <stop offset="0%" stop-color="#0F0"/><stop offset="100%" stop-color="#000"/>
+      </linearGradient>
+      <linearGradient id="X" x1="${Math.ceil((radius / width) * 15)}%" x2="${Math.floor(100 - (radius / width) * 15)}%" y1="0" y2="0">
+        <stop offset="0%" stop-color="#F00"/><stop offset="100%" stop-color="#000"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" height="${height}" width="${width}" fill="#808080"/>
+    <g filter="blur(2px)">
+      <rect x="0" y="0" height="${height}" width="${width}" fill="#000080"/>
+      <rect x="0" y="0" height="${height}" width="${width}" fill="url(#Y)" class="mix"/>
+      <rect x="0" y="0" height="${height}" width="${width}" fill="url(#X)" class="mix"/>
+      <rect x="${d}" y="${d}" height="${height - 2 * d}" width="${width - 2 * d}" fill="#808080" rx="${radius}" ry="${radius}" filter="blur(${d}px)"/>
+    </g>
+  </svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+function __lgFiltre({ width, height, radius, depth, strength, cab }) {
+  const harita = __lgHarita({ width, height, radius, depth });
+  const svg = `<svg height="${height}" width="${width}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="displace" color-interpolation-filters="sRGB">
+        <feImage x="0" y="0" height="${height}" width="${width}" href="${harita}" result="d"/>
+        <feDisplacementMap transform-origin="center" in="SourceGraphic" in2="d" scale="${strength + cab * 2}" xChannelSelector="R" yChannelSelector="G"/>
+        <feColorMatrix type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="dr"/>
+        <feDisplacementMap in="SourceGraphic" in2="d" scale="${strength + cab}" xChannelSelector="R" yChannelSelector="G"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="dg"/>
+        <feDisplacementMap in="SourceGraphic" in2="d" scale="${strength}" xChannelSelector="R" yChannelSelector="G"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="db"/>
+        <feBlend in="dr" in2="dg" mode="screen"/>
+        <feBlend in2="db" mode="screen"/>
+      </filter>
+    </defs>
+  </svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '#displace';
+}
+
+/** Öğeyi sıvı cam yapar. `class="liquid"` otomatik olarak uygulanır. */
+export function liquid(node, secenek) {
+  const o = { depth: 10, strength: 90, cab: 2, blur: 0, saturate: 1.6, brightness: 1.08, ...(secenek || {}) };
+  node.__lgAyar = o;
+  if (node.__lgKur) {
+    if (node.__lgCiz) node.__lgCiz();
+    return {};
+  }
+  const ciz = () => {
+    if (!__lgDestek) return;
+    const a = node.__lgAyar;
+    const r = node.getBoundingClientRect();
+    const width = Math.round(r.width);
+    const height = Math.round(r.height);
+    if (width < 8 || height < 8) return;
+    const radius = Math.min(parseFloat(getComputedStyle(node).borderRadius) || 0, Math.min(width, height) / 2);
+    const imza = width + 'x' + height + ':' + Math.round(radius) + ':' + a.depth + ':' + a.strength + ':' + a.cab + ':' + a.blur;
+    if (node.__lgImza === imza) return;
+    node.__lgImza = imza;
+    const f = `blur(${a.blur / 2}px) url('${__lgFiltre({ width, height, radius, depth: a.depth, strength: a.strength, cab: a.cab })}') blur(${a.blur}px) brightness(${a.brightness}) saturate(${a.saturate})`;
+    node.style.webkitBackdropFilter = f;
+    node.style.backdropFilter = f;
+  };
+  node.__lgCiz = ciz;
+  node.__lgKur = true;
+  ciz();
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(ciz);
+    ro.observe(node);
+    node.__lgRO = ro;
+  }
+  return {
+    destroy() {
+      if (node.__lgRO) node.__lgRO.disconnect();
+      node.__lgRO = null;
+      node.__lgKur = false;
+      node.__lgImza = null;
+    },
+  };
+}
+
+if (tarayici) {
+  let __lgZaman = 0;
+  const __lgTara = () => {
+    __lgZaman = 0;
+    for (const el of document.querySelectorAll('.liquid')) {
+      const sayi = (ad, varsayilan) => {
+        const v = parseFloat(el.dataset[ad]);
+        return Number.isFinite(v) ? v : varsayilan;
+      };
+      liquid(el, {
+        depth: sayi('lgDepth', 10),
+        strength: sayi('lgStrength', 90),
+        cab: sayi('lgCab', 2),
+        blur: sayi('lgBlur', 0),
+        saturate: sayi('lgSaturate', 1.6),
+        brightness: sayi('lgBrightness', 1.08),
+      });
+    }
+  };
+  const __lgPlan = () => { if (!__lgZaman) __lgZaman = requestAnimationFrame(__lgTara); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', __lgPlan);
+  else __lgPlan();
+  addEventListener('resize', __lgPlan, { passive: true });
+  try {
+    new MutationObserver(__lgPlan).observe(document.documentElement, { childList: true, subtree: true });
+  } catch {}
+}
+
