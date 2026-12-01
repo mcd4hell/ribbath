@@ -1,4 +1,4 @@
-// Derleyici testleri: node test/derleyici.test.js
+﻿// Derleyici testleri: node test/derleyici.test.js
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -115,6 +115,17 @@ await test('sayfalar sunucuda HTML olarak oluşturulur', async () => {
   ok(index.includes('ios-spinner'), '{#await} bekleme dalı SSR çıktısında yok');
 });
 
+await test('use:aksiyon aksiyonu $$act ile bağlanır', () => {
+  const src = '<script>function vurgu(el, r) { return { update(x) {}, destroy() {} }; } let renk = 1;</script><p use:vurgu={renk}>x</p>';
+  const { js } = compile(src);
+  ok(js.includes('$$act('), 'use:aksiyon derlenmedi');
+  ok(js.includes('.u('), 'parametre güncellemesi yok');
+  ok(js.includes('.x();'), 'destroy bağlanmadı');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`);
 process.exit(kaldi ? 1 : 0);
+
+
+

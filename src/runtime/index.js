@@ -1,4 +1,4 @@
-// Ribbath çalışma zamanı: derlenmiş bileşenlerin kullandığı küçük DOM yardımcıları.
+﻿// Ribbath çalışma zamanı: derlenmiş bileşenlerin kullandığı küçük DOM yardımcıları.
 // Sanal DOM yok; derleyici hangi düğümün ne zaman güncelleneceğini önceden bilir.
 
 export const tarayici = typeof window !== 'undefined';
@@ -193,7 +193,11 @@ export const $$el = (n, svg) => (svg ? document.createElementNS('http://www.w3.o
 export const $$tx = (s) => document.createTextNode(s);
 export const $$cm = () => document.createTextNode('');
 export const $$ins = (t, n, a) => t.insertBefore(n, a || null);
-export const $$rm = (n) => n.parentNode && n.parentNode.removeChild(n);
+export function $$rm(n) {
+  if (n && typeof n.__ribOut === 'function') { const out = n.__ribOut; n.__ribOut = null; out(() => __ribRm(n)); return; }
+  __ribRm(n);
+}
+function __ribRm(n) { if (n.parentNode) n.parentNode.removeChild(n); }
 export const $$s = (v) => (v == null ? '' : '' + v);
 export const $$num = (v) => (v === '' ? null : +v);
 export const $$cls = (v, sc) => (v == null || v === false ? sc : sc ? v + ' ' + sc : '' + v);
@@ -432,3 +436,70 @@ export function $$html(t, a, v) {
     d() { for (const n of nodes) $$rm(n); },
   };
 }
+
+/** use:aksiyon={param} � Svelte tarz� aksiyon.
+ *  fn(node, param) -> { update(p)?, destroy()? } ; parametre de�i�ince update �a�r�l�r. */
+export function $$act(node, fn, param) {
+  const r = typeof fn === 'function' ? fn(node, param) || {} : {};
+  return {
+    u(p) { if (typeof r.update === 'function') r.update(p); },
+    x() { if (typeof r.destroy === 'function') r.destroy(); },
+  };
+}
+
+
+// ---- Geçiş animasyonları: transition:ad={p} / in:ad={p} / out:ad={p}
+//     Hazır: fade, slide, fly, scale, blur. Özel: fn(el, params) -> { duration, easing, keyframes, delay }
+const __ease = 'cubic-bezier(0.4, 0, 0.2, 1)';
+function __kf(name, el, params) {
+  const p = params || {};
+  switch (name) {
+    case 'fade': return { kf: [{ opacity: 0 }, { opacity: 1 }], css0: {}, css1: {} };
+    case 'slide': {
+      const axis = p.axis === 'x' ? 'X' : 'Y';
+      const d = p.x ?? p.y ?? (axis === 'X' ? '-100%' : '-100%');
+      return { kf: [{ transform: `translate${axis}(${d})`, opacity: 0 }, { transform: `translate${axis}(0)`, opacity: 1 }] };
+    }
+    case 'fly': {
+      const x = p.x ?? 0, y = p.y ?? 0;
+      return { kf: [{ transform: `translate(${x}px, ${y}px)`, opacity: p.opacity ?? 0 }, { transform: 'translate(0, 0)', opacity: 1 }] };
+    }
+    case 'scale': return { kf: [{ transform: `scale(${p.start ?? 0.8})`, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }] };
+    case 'blur': return { kf: [{ filter: `blur(${p.amount ?? 5}px)`, opacity: 0 }, { filter: 'blur(0)', opacity: 1 }] };
+    default: return { kf: [{ opacity: 0 }, { opacity: 1 }] };
+  }
+}
+
+/** transition:ad={p} / in:ad={p} / out:ad={p}. mode: 'in' | 'out' | 'both' */
+export function $$trans(el, name, params, mode = 'both') {
+  if (!el || typeof el.animate !== 'function') return;
+  const p = params || {};
+  const custom = typeof name === 'function' ? (name(el, p) || {}) : null;
+  const name2 = typeof name === 'string' ? name : null;
+  const base = custom || __kf(name2, el, p);
+  let kf = base.keyframes || base.kf || [{ opacity: 0 }, { opacity: 1 }];
+  const duration = custom?.duration ?? p.duration ?? 400;
+  const easing = custom?.easing ?? p.easing ?? __ease;
+  const delay = custom?.delay ?? p.delay ?? 0;
+  const opts = { duration, easing, delay, fill: 'both' };
+  if (mode === 'in' || mode === 'both') {
+    // append'ten sonra çalış
+    const run = () => { try { el.animate(kf, opts); } catch {} };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    else queueMicrotask(run);
+  }
+  if (mode === 'out' || mode === 'both') {
+    el.__ribOut = (cb) => {
+      let done = false;
+      const finish = () => { if (done) return; done = true; cb(); };
+      try {
+        const a = el.animate([...kf].reverse(), { ...opts, delay: 0 });
+        a.onfinish = finish;
+        a.oncancel = finish;
+        // güvenlik: duration+delay+50ms sonra kaldır
+        setTimeout(finish, duration + delay + 50);
+      } catch { finish(); }
+    };
+  }
+}
+
