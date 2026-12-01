@@ -123,6 +123,16 @@ await test('use:aksiyon aksiyonu $$act ile bağlanır', () => {
   ok(js.includes('.x();'), 'destroy bağlanmadı');
 });
 
+await test('transition:/in:/out: yönergeleri ve değersiz kullanım', () => {
+  const src = '<script>let acik = true;</script>{#if acik}<p transition:fade={{ duration: 200 }} in:slide out:fly>m</p>{/if}';
+  const { js } = compile(src);
+  ok(js.includes('$$trans('), 'transition: derlenmedi');
+  ok(js.includes('"fade"'), 'hazır animasyon adı string olarak geçmedi');
+  ok(js.includes('"slide"') && js.includes('"fly"'), 'in:/out: adları geçmedi');
+  const ssr = compile(src, { generate: 'ssr' }).js;
+  ok(!/transition:fade|in:slide|out:fly/.test(ssr), 'SSR çıktısına geçiş niteliği sızdı');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`);
 process.exit(kaldi ? 1 : 0);

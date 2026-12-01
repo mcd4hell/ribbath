@@ -381,7 +381,9 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       const [, kind, rest] = m;
       // class:aktif  ==  class:aktif={aktif}
       if (at.value === true && kind === 'class') at.value = [{ e: rest, at: n.at }];
-      if (at.value === true && kind !== 'on') fail(`"${at.name}" bir değer bekliyor`, n.at);
+      if (at.value === true && kind !== 'on' && kind !== 'transition' && kind !== 'in' && kind !== 'out') {
+        fail(`"${at.name}" bir değer bekliyor`, n.at);
+      }
       const valExpr = at.value === true ? null : at.value.length === 1 && at.value[0].e !== undefined ? at.value[0] : null;
       if (kind === 'on') {
         const [ev, ...mods] = rest.split('|');
@@ -508,7 +510,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
           if (n.then) { out.push(n.then.value ? `let ${n.then.value} = ${pv};` : ''); genS(n.then.children, out, svg); }
           out.push('} }');
         } else if (n.type === 'Component') {
-          const entries = n.attrs.filter((at) => !/^(on|bind|class|use):/.test(at.name)).map((at) => {
+          const entries = n.attrs.filter((at) => !/^(on|bind|class|use|transition|in|out):/.test(at.name)).map((at) => {
             const v = attrValue(at.value, new Map());
             return `${q(at.name)}: ${v.js ?? (v.bool ? 'true' : q(v.str))}`;
           });
