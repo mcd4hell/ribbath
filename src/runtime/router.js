@@ -138,6 +138,28 @@ export async function start({ sayfalar, duzen, bulunamadi }) {
   document.addEventListener('mouseover', prefetch, { passive: true });
   document.addEventListener('touchstart', prefetch, { passive: true });
   document.addEventListener('focusin', prefetch);
+  // Ekran içi prefetch: viewport'a girip çıkan linkler için rota modülü + veri önceden yüklenir.
+  if (typeof IntersectionObserver !== 'undefined') {
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) {
+        if (!e.isIntersecting) continue;
+        const u = linkFrom(e.target);
+        if (u) {
+          let path;
+          try { path = decodeURIComponent(u.pathname); } catch { continue; }
+          const hit = match(path);
+          if (hit) { hit.r.l().catch(() => {}); if (hit.r.v) loadData(u).catch(() => {}); }
+        }
+        try { io.unobserve(e.target); } catch {}
+      }
+    }, { rootMargin: '600px 0px' });
+    const takip = (root) => {
+      root.querySelectorAll('a[href]').forEach((a) => { if (!a.dataset.ribOn) { a.dataset.ribOn = '1'; io.observe(a); } });
+    };
+    takip(document.body);
+    const mO = new MutationObserver(() => takip(document.body));
+    mO.observe(document.body, { childList: true, subtree: true });
+  }
 
   await render(location.href, { initialData, scroll: false });
 }
