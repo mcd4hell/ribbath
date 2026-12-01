@@ -18,7 +18,7 @@ const BLOCK = /^(address|article|aside|blockquote|body|dd|details|dialog|div|dl|
 const PROPS = new Set(['value', 'checked', 'selected', 'muted', 'indeterminate']);
 const MODS = { preventDefault: 1, stopPropagation: 2, self: 4, once: 8, capture: 16, passive: 32 };
 
-const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss', '$$act'];
+const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss', '$$act', '$$trans'];
 const SSR_HELPERS = ['$$ssrComponent', '$$esc', '$$escAttr', '$$ssrAttr', '$$ssrCls', '$$ne', '$$s', '$$sub'];
 
 function hash(str) {
@@ -184,7 +184,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     if (n.type === 'Text') return true;
     if (n.type !== 'Element') return false;
     for (const a of n.attrs) {
-      if (/^(on|bind|class|use):/.test(a.name)) return false;
+      if (/^(on|bind|class|use|transition|in|out):/.test(a.name)) return false;
       if (a.value !== true && a.value.some((p) => p.e !== undefined)) return false;
     }
     return n.children.every(isStatic);
@@ -364,7 +364,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     const inputType = typeAttr ? typeAttr.value.map((p) => p.s).join('') : '';
 
     for (const at of n.attrs) {
-      const m = /^(on|bind|class|use):(.+)$/.exec(at.name);
+      const m = /^(on|bind|class|use|transition|in|out):(.+)$/.exec(at.name);
       if (!m) {
         if (at.name === 'class') { classAttr = at; continue; }
         const val = attrValue(at.value, aliases);
@@ -419,6 +419,15 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         c.push(`const ${h} = $$act(${v}, ${rest}, ${param.code});`);
         if (param.mask) u.push(`if ($$d & ${param.mask}) ${h}.u(${param.code});`);
         out.d.push(`${h}.x();`);
+      } else if (kind === 'transition' || kind === 'in' || kind === 'out') {
+        // transition:name={p} / in:name={p} / out:name={p}
+        const param = valExpr ? expr(valExpr.e, valExpr.at, aliases) : { code: 'undefined', mask: 0 };
+        const mode = kind === 'transition' ? 'both' : kind === 'in' ? 'in' : 'out';
+        // append'ten sonra çalışması için rAF içinde; $$trans kendisi rAF kullanır
+        const trName = `typeof (${rest}) === 'function' ? (${rest}) : ${q(rest)}`;
+        c.push(`$$trans(${v}, ${trName}, ${param.code}, ${q(mode)});`);
+        // parametre değişince gelecekteki out'u etkiler; basitçe out kancasını yeniden kur
+        if (param.mask) u.push(`if ($$d & ${param.mask}) $$trans(${v}, ${trName}, ${param.code}, ${q(mode)});`);
       } else {
         fail(`"${kind}:" yönergesi henüz desteklenmiyor`, n.at);
       }
@@ -520,7 +529,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       const toggles = [];
       let bindValue = null, bindChecked = null;
       for (const at of n.attrs) {
-        const m = /^(on|bind|class|use):(.+)$/.exec(at.name);
+        const m = /^(on|bind|class|use|transition|in|out):(.+)$/.exec(at.name);
         if (m && m[1] === 'class' && at.value === true) at.value = [{ e: m[2], at: n.at }];
         const ve = at.value !== true && at.value.length === 1 && at.value[0].e !== undefined ? at.value[0] : null;
         if (m) {
@@ -580,5 +589,10 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     return { js, css, cls };
   }
 }
+
+
+
+
+
 
 

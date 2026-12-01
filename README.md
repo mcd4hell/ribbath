@@ -87,6 +87,7 @@ genel/                statik dosyalar, kökten sunulur / static files
 | `<Bilesen on:degisti={(e) => e.detay} />` | bileşen olayı (`olayYayici()`) / component event |
 | `bind:value={x}`, `bind:checked={x}`, `bind:this={el}` | iki yönlü bağlama / two-way binding |
 | `use:aksiyon={param}` | Svelte tarzı aksiyon: `fn(node, param) -> { update?, destroy? }`, parametre değişince `update`, yok olunca `destroy` / Svelte-style action |
+| `transition:ad={p}`, `in:ad={p}`, `out:ad={p}` | geçiş animasyonu: `fade`, `slide`, `fly`, `scale`, `blur` + özel `fn(el,p)`; `p.duration/delay/easing`, çıkış-animasyonu ile kaldırma / transitions (Web Animations API) |
 | `class:aktif={kosul}`, `class:aktif` | koşullu sınıf / conditional class |
 | `{#if a}…{:else if b}…{:else}…{/if}` | koşul / conditional |
 | `{#each liste as oge, i}…{:else}…{/each}` | döngü / loop |
@@ -175,7 +176,6 @@ Ribbath projedeki sınıfları tarar ve yalnızca kullanılanlar için CSS üret
 - Paketleme yok, modüller `modulepreload` ile ayrı yükleniyor. `npm` paketleri istemcide henüz kullanılamıyor.
   *No bundler yet: npm packages can't be used client-side.*
 - Geliştirmede değişiklik olunca sayfa tamamen yenileniyor (HMR yok). *Full reload in dev, no HMR.*
-- Geçiş animasyonu yönergeleri (`transition:`) henüz yok. *No transition directives yet.*
 
 ## Test
 
@@ -197,3 +197,4 @@ Dil çekirdeği ayrıca **native Rust** olarak karşılığa sahip: [`rust/rib-c
 (`node test/rust-cross-check.mjs` → 68 kontrol, 0 fark). Node.js gerektirmeyen hafıza-güvenli
 native kütüphane + `rib-core` CLI; ayrıntı ve ölçülen performans notu için
 [rust/rib-core/README.md](rust/rib-core/README.md).
+
