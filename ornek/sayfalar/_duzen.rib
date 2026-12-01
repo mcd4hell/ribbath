@@ -2,7 +2,12 @@
   // Tüm sayfaları saran düzen. Telefonda yüzen cam sekme çubuğu, geniş ekranda cam üst çubuk.
   import { konum } from 'ribbath/router';
   import { kalan } from '../lib/isler.js';
+  import { onMount } from 'ribbath';
+  import { kimlik, yukle } from '../lib/auth.js';
   import Ikon from '../bilesenler/Ikon.rib';
+
+  let hesapDur = false;
+  onMount(() => { hesapDur = !!kimlik || !!yukle(); });
 
   const sekmeler = [
     { yol: '/', ad: 'Ana sayfa', ikon: 'ev' },
@@ -27,6 +32,12 @@
     {#each sekmeler as s (s.yol)}
       <a href={s.yol} class="flex min-h-11 items-center rounded-full px-4 text-subheadline text-label-2 transition-colors hover:text-label aria-current:bg-white/10 aria-current:text-label aria-current:shadow-[inset_0_1px_0_rgba(255,255,255,.12)]" aria-current={aktif(s.yol, $konum) ? 'page' : null}>{s.ad}</a>
     {/each}
+    {#if hesapDur}
+      <a href="/giris" class="flex min-h-11 items-center gap-2 rounded-full px-3.5 text-subheadline text-label-2 transition-colors hover:text-label" title={$kimlik}>
+        <span class="grid size-7 place-items-center rounded-full bg-tint text-[11px] font-semibold text-white">{$kimlik}</span>
+        <span class="max-w-[10ch] truncate">{($kimlik || '').slice(0, 18)}</span>
+      </a>
+    {/if}
   </nav>
 </header>
 
