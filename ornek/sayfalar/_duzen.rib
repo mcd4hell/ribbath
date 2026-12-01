@@ -9,6 +9,7 @@
     { yol: '/pano', ad: 'Pano', ikon: 'cizgiler' },
     { yol: '/blog', ad: 'Blog', ikon: 'belge' },
     { yol: '/bilesenler', ad: 'Bileşenler', ikon: 'izgara' },
+    { yol: '/ui', ad: 'UI kit', ikon: 'paket' },
     { yol: '/hakkinda', ad: 'Hakkında', ikon: 'bilgi' },
   ];
   const aktif = (yol, k) => (k ? (yol === '/' ? k.pathname === '/' : k.pathname.startsWith(yol)) : false);

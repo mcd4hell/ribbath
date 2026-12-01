@@ -1,0 +1,26 @@
+<script>
+  // Accordion — one open panel at a time, animated open/close.
+  export let items = [];
+  export let openIndex = 0;
+
+  const toggle = (i) => (openIndex = openIndex === i ? -1 : i);
+</script>
+
+<div class="ios-list">
+  {#each items as it, i (it.title)}
+    <div class="ios-cell flex-col items-stretch py-0">
+      <button
+        class="flex min-h-11 items-center justify-between gap-3 py-3 text-left"
+        type="button"
+        aria-expanded={String(openIndex === i)}
+        on:click={() => toggle(i)}
+      >
+        <span class="ios-cell-title">{it.title}</span>
+        <span class="text-label-3 transition-transform" class:rotate-180={openIndex === i}>⌄</span>
+      </button>
+      {#if openIndex === i}
+        <p class="pb-4 text-subheadline text-label-2" transition:slide={{ duration: 160 }}>{it.body}</p>
+      {/if}
+    </div>
+  {/each}
+</div>

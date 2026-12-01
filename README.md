@@ -1,20 +1,24 @@
 ﻿# Ribbath
 
-**TR** · Derlenen, sanal DOM kullanmayan web dili ve framework'ü. Svelte'in derleyici yaklaşımıyla
-Next.js'in dosya tabanlı yönlendirmesi ve sunucu tarafı render'ı bir arada. Yanında **darkrib** gelir:
-Tailwind ile aynı sınıf adlarını kullanan, OLED koyu, iOS tarzı utility CSS framework'ü.
-
 **EN** · A compiled web language and framework with no virtual DOM: Svelte-style compilation plus
 Next.js-style file routing and SSR. Ships with **darkrib**, an OLED-dark, iOS-style utility CSS framework
 that uses Tailwind's class names.
+
+**English docs:** [README.en.md](README.en.md) · **Türkçe doküman** aşağıda.
+
+![Ribbath ana sayfa](docs/screens/home-desktop.png)
+
+**TR** · Derlenen, sanal DOM kullanmayan web dili ve framework'ü. Svelte'in derleyici yaklaşımıyla
+Next.js'in dosya tabanlı yönlendirmesi ve sunucu tarafı render'ı bir arada. Yanında **darkrib** gelir:
+Tailwind ile aynı sınıf adlarını kullanan, OLED koyu, iOS tarzı utility CSS framework'ü.
 
 ```
 npm install
 npm run dev            # http://localhost:3000 (ornek/ projesi)
 ```
 
-Örnek proje (`ornek/`) bir site değil, çalışan bir uygulama: **/pano** sayfası store, türetilmiş değer, anahtarlı liste, `{@const}`, `transition:` ve `use:` aksiyonunu birlikte kullanır; görevler tarayıcıda saklanır.
-*The example is a real app: `/pano` combines a store, derived values, keyed lists, `{@const}`, `transition:` and a `use:` action, persisted in the browser.*
+Örnek proje (`ornek/`) bir site değil, çalışan bir uygulama: **/pano** sayfası store, türetilmiş değer, anahtarlı liste, `{@const}`, `transition:` ve `use:` aksiyonunu birlikte kullanır; görevler tarayıcıda saklanır. **/ui** sayfası ise İngilizce adlandırılmış bileşen setini (Card, Tabs, Accordion, Sheet, Avatar, Badge, Skeleton, EmptyState) gösterir.
+*The example is a real app: `/pano` combines a store, derived values, keyed lists, `{@const}`, `transition:` and a `use:` action, persisted in the browser. `/ui` showcases the English-named component set.*
 
 | Komut / Command | |
 |---|---|
@@ -174,6 +178,34 @@ Ribbath projedeki sınıfları tarar ve yalnızca kullanılanlar için CSS üret
   Herhangi bir statik hostinge yüklenebilir.
   *Everything the browser gets, deployable to any static host.*
 - `.rib/sunucu/`: SSR modülleri. `rib baslat` kullanır, tarayıcıya gitmez. *Server modules, never public.*
+
+## Bileşenler / Components
+
+`ornek/bilesenler/` içinde .rib ile yazılmış, bağımlılıksız bileşen seti — **/ui** sayfasında canlı: *a dependency-free component set written in .rib, live at `/ui`*.
+
+| Bileşen / Component | Ne yapar / What it does |
+|---|---|
+| `Card` | başlık + gövde + ton sınıfı / surface with header, body slot and tone |
+| `Tabs` | segment kontrol, `change` olayı / segmented control emitting `change` |
+| `Accordion` | tek açık panel, animasyonlu / one open panel, animated |
+| `Sheet` | alttan açılan diyalog, Escape ile kapanır / bottom sheet, closes on Escape |
+| `Avatar` | görsel ya da baş harfler / image or initials |
+| `Badge` | satır içi etiket / inline label |
+| `Skeleton` | yükleniyor yer tutucusu / pulsing placeholder |
+| `EmptyState` | ortalanmış boş durum + eylem yuvası / centered placeholder with action slot |
+
+![UI kit](docs/screens/ui-desktop.png)
+
+**İngilizce API adları birincil**; Türkçe adlar takma ad olarak kalır: `title`/`baslik`, `browser`/`tarayici`, `createEventDispatcher`/`olayYayici`, `location`/`konum`, `navigate`/`git`. *English API names are primary; Turkish names remain as aliases.*
+
+## Ekran görüntüleri / Screenshots
+
+| Masaüstü / Desktop | Mobil / Mobile |
+|---|---|
+| ![Pano](docs/screens/board-desktop.png) | ![Mobil](docs/screens/home-mobile.png) |
+| ![Bileşenler](docs/screens/components-desktop.png) | ![UI kit mobil](docs/screens/ui-mobile.png) |
+
+`node test/screenshots.mjs` ile yeniden üretilir / regenerate with that script.
 
 ## Bilinen sınırlar / Known limits
 

@@ -1,0 +1,25 @@
+<script>
+  // Tabs — segmented control. Emits `change` with the selected id.
+  import { createEventDispatcher } from 'ribbath';
+
+  export let items = [];
+  export let active = null;
+
+  const dispatch = createEventDispatcher();
+  const select = (id) => {
+    active = id;
+    dispatch('change', id);
+  };
+</script>
+
+<div class="ios-segmented" role="tablist">
+  {#each items as it (it.id)}
+    <button
+      class="ios-segment"
+      type="button"
+      role="tab"
+      aria-selected={String(active === it.id)}
+      on:click={() => select(it.id)}
+    >{it.label}</button>
+  {/each}
+</div>

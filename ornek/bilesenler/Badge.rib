@@ -1,0 +1,7 @@
+<script>
+  // Badge — small inline label.
+  export let text = '';
+  export let tone = 'bg-tint text-black';
+</script>
+
+<span class="inline-flex min-h-5 items-center rounded-full px-2 text-footnote font-semibold {tone}">{text}</span>

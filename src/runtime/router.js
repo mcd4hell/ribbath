@@ -141,3 +141,6 @@ export async function start({ sayfalar, duzen, bulunamadi }) {
 
   await render(location.href, { initialData, scroll: false });
 }
+
+// ---- English aliases (global naming)
+export { konum as location, git as navigate };

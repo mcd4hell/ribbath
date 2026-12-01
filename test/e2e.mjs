@@ -138,6 +138,24 @@ await sleep(200);
 check('pano: arama boş durumu', await ev(`document.body.textContent.includes('için sonuç yok')`));
 await ev(`localStorage.removeItem('ribbath-pano')`);
 
+console.log('ui kit');
+await git('/ui');
+check('ui: başlık + 3 sekme', (await txt('h1')) === 'UI kit' && (await ev(`document.querySelectorAll('[role=tab]').length`)) === 3);
+await ev(`[...document.querySelectorAll('[role=tab]')].find((b) => b.textContent === 'States').click()`);
+await sleep(300);
+check('ui: skeleton görünüyor', (await ev(`document.querySelectorAll('.animate-pulse').length`)) === 3);
+await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Show content')).click()`);
+await sleep(300);
+check('ui: skeleton içerikle değişti', (await ev(`document.querySelectorAll('.animate-pulse').length`)) === 0);
+await ev(`[...document.querySelectorAll('[role=tab]')].find((b) => b.textContent === 'Overview').click()`);
+await sleep(250);
+await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open sheet')).click()`);
+await sleep(350);
+check('ui: sheet açıldı', await ev(`!!document.querySelector('.ios-sheet')`));
+await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+await sleep(400);
+check('ui: Escape ile kapandı', await ev(`!document.querySelector('.ios-sheet')`));
+
 console.log('diğer');
 await git('/olmayan-sayfa');
 check('404 sayfası', (await txt('h1')) === 'Bu sayfa yok');

@@ -1,0 +1,132 @@
+﻿<script>
+  // /ui — the global component set, documented in English.
+  // Every component here lives in ornek/bilesenler and is written in .rib.
+  import { title } from 'ribbath';
+  import Ikon from '../bilesenler/Ikon.rib';
+  import Card from '../bilesenler/Card.rib';
+  import Tabs from '../bilesenler/Tabs.rib';
+  import Accordion from '../bilesenler/Accordion.rib';
+  import Sheet from '../bilesenler/Sheet.rib';
+  import Avatar from '../bilesenler/Avatar.rib';
+  import Badge from '../bilesenler/Badge.rib';
+  import Skeleton from '../bilesenler/Skeleton.rib';
+  import EmptyState from '../bilesenler/EmptyState.rib';
+
+  title('UI kit · darkrib');
+
+  let tab = 'overview';
+  let sheet = false;
+  let loading = true;
+
+  const TABS = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'states', label: 'States' },
+    { id: 'people', label: 'People' },
+  ];
+
+  const FAQ = [
+    { title: 'Is there a virtual DOM?', body: 'No. The compiler emits direct DOM instructions and each state variable owns a bit, so updates touch only dependent nodes.' },
+    { title: 'Does it ship JavaScript to the client?', body: 'Yes — a compiled component plus a ~5 KB gzipped runtime. No framework runtime, no diffing.' },
+    { title: 'Where do components live?', body: 'Anywhere under bilesenler/. Import them by relative path; props are plain assignments.' },
+  ];
+
+  const PEOPLE = [
+    { name: 'Ada Lovelace', role: 'Analyst', tone: 'bg-blue' },
+    { name: 'Grace Hopper', role: 'Compiler', tone: 'bg-green' },
+    { name: 'Alan Turing', role: 'Theory', tone: 'bg-purple' },
+  ];
+
+  let secilen = PEOPLE[0].name;
+</script>
+
+<div class="px-4 pb-12">
+  <h1 class="ios-large-title pt-6 md:pt-12">UI kit</h1>
+  <p class="max-w-prose pb-6 text-callout text-label-2">
+    Eight English-named components built with the same .rib primitives: props, slots,
+    events, transitions and actions. Nothing here is a JavaScript library.
+  </p>
+
+  <div class="mb-8">
+    <Tabs items={TABS} active={tab} on:change={(e) => (tab = e.detail)} />
+  </div>
+
+  {#if tab === 'overview'}
+    <div class="flex flex-col gap-6">
+      <Card title="Card" subtitle="Header, body and an optional tone class.">
+        <p class="text-subheadline text-label-2">
+          Compose surfaces without a single line of CSS: the darkrib layer already
+          knows how a card should look in light and dark.
+        </p>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+          <Badge text="New" />
+          <Badge text="Beta" tone="bg-fill-3 text-label" />
+          <Badge text="Stable" tone="bg-green text-black" />
+        </div>
+      </Card>
+
+      <Card title="Accordion" subtitle="One panel open at a time.">
+        <Accordion items={FAQ} />
+      </Card>
+
+      <Card title="Sheet" subtitle="A dialog that slides up and closes on Escape.">
+        <button class="ios-btn ios-btn-tinted" type="button" on:click={() => (sheet = true)}>Open sheet</button>
+      </Card>
+    </div>
+  {:else if tab === 'states'}
+    <div class="flex flex-col gap-6">
+      <Card title="Skeleton" subtitle="Placeholders that pulse while data loads.">
+        <button class="ios-btn ios-btn-gray mb-4" type="button" on:click={() => (loading = !loading)}>
+          {loading ? 'Show content' : 'Show skeletons'}
+        </button>
+        {#if loading}
+          <div class="flex flex-col gap-2">
+            <Skeleton width="60%" height={16} />
+            <Skeleton height={12} />
+            <Skeleton width="85%" height={12} />
+          </div>
+        {:else}
+          <p class="text-subheadline text-label-2">Content arrived. The skeleton nodes were replaced, not hidden.</p>
+        {/if}
+      </Card>
+
+      <EmptyState
+        title="No tasks yet"
+        description="Add one from the board page — the empty state disappears on the next update."
+        glyph="✓"
+      >
+        <a class="ios-btn ios-btn-tinted" href="/pano">Open the board</a>
+      </EmptyState>
+    </div>
+  {:else}
+    <Card title="People" subtitle="Avatar renders initials when there is no image.">
+      <div class="flex flex-col gap-1">
+        {#each PEOPLE as p (p.name)}
+          {@const secili = p.name === secilen}
+          <button
+            class="flex min-h-11 items-center gap-3 rounded-ios px-2 py-1.5 text-left transition-colors"
+            class:bg-fill={secili}
+            type="button"
+            aria-pressed={String(secili)}
+            on:click={() => (secilen = p.name)}
+          >
+            <Avatar name={p.name} size={40} tone={p.tone} />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-subheadline font-semibold">{p.name}</span>
+              <span class="block text-footnote text-label-2">{p.role}</span>
+            </span>
+            {#if secili}<Ikon ad="tik" boyut={18} kalinlik={2.4} />{/if}
+          </button>
+        {/each}
+      </div>
+      <p class="pt-3 text-footnote text-label-2">Selected: {secilen}</p>
+    </Card>
+  {/if}
+</div>
+
+<Sheet open={sheet} on:close={() => (sheet = false)} title="Bottom sheet">
+  <p class="pb-4 text-subheadline text-label-2">
+    Sheets are components too: <code>bind:open</code>, a slot, a close event and a fly transition.
+  </p>
+  <button class="ios-btn ios-btn-block ios-btn-tinted" type="button" on:click={() => (sheet = false)}>Close</button>
+</Sheet>
+

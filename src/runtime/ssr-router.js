@@ -7,3 +7,6 @@ export const konum = {
     return () => {};
   },
 };
+
+// ---- English aliases (global naming)
+export { konum as location, git as navigate };

@@ -2,6 +2,8 @@
 // Sanal DOM yok; derleyici hangi düğümün ne zaman güncelleneceğini önceden bilir.
 
 export const tarayici = typeof window !== 'undefined';
+/** English alias of `tarayici`. */
+export const browser = tarayici;
 
 let current = null;
 const styles = new Set();
@@ -53,6 +55,8 @@ export function olayYayici() {
     if (typeof h === 'function') h({ tur: ad, type: ad, detay, detail: detay });
   };
 }
+/** English alias of `olayYayici` (Svelte-compatible name). */
+export const createEventDispatcher = olayYayici;
 
 // ---- Store'lar: bileşenler arası paylaşılan durum. Bileşende `$sayac` ile otomatik abone olunur.
 
@@ -130,6 +134,8 @@ export function baslik(metin) {
   if (tarayici) document.title = metin;
   else globalThis.__ribBaslik = metin;
 }
+/** English alias of `baslik`. */
+export const title = baslik;
 
 export function $$component(setup, css, id) {
   const C = function ({ target, anchor = null, props = {} } = {}) {

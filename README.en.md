@@ -1,0 +1,163 @@
+# Ribbath
+
+**A compiled web language and framework with no virtual DOM.**
+Components in `.rib` files compile to direct DOM instructions. Every state variable owns a
+bit, so an update touches only the nodes that depend on it — no diffing, no runtime
+component tree, no JSX.
+
+```
+npm install
+npm run dev      # http://localhost:3000 (the ornek/ project)
+```
+
+![Ribbath home](docs/screens/home-desktop.png)
+
+## Why it is fast
+
+- **Compile-time reactivity.** The compiler knows which expressions read which variables.
+  A variable change flips a bit; only the dependent nodes run.
+- **No virtual DOM.** There is no tree to build and diff on every update.
+- **Small runtime.** ~5 KB gzipped for the whole runtime plus router.
+- **Keyed lists.** Reordering moves existing DOM nodes instead of recreating them.
+- **Native core.** The template parser and CSS scoper also exist as a Rust crate
+  (`rust/rib-core`) with byte-identical output, verified against the JavaScript
+  implementation on every run.
+
+## Commands
+
+| Command | |
+|---|---|
+| `rib gelistir [dir]` · `rib dev` | dev server with live reload and SSR |
+| `rib derle [dir]` · `rib build` | production build into `dist/` |
+| `rib baslat [dir]` · `rib start` | production server: `dist/` + SSR + `api/` |
+| `rib yeni <dir>` · `rib new` | new project from the example |
+
+## Project structure
+
+```
+rib.config.js
+sayfalar/        routes: index.rib → /, blog/[id].rib → /blog/:id, _duzen.rib → layout
+bilesenler/      components, imported by relative path
+lib/             plain ES modules (stores, helpers)
+api/             server endpoints: api/saat.js → /api/saat
+```
+
+## Syntax
+
+| Syntax | Meaning |
+|---|---|
+| `{ifade}` | escaped interpolation |
+| `{@html metin}` | raw HTML — **never with untrusted input** |
+| `{@const ad = ifade}` | block-scoped value, recomputed when its dependencies change |
+| `{#if a}{:else if b}{:else}{/if}` | conditional |
+| `{#each liste as oge, i}{:else}{/each}` | loop (`(oge.id)` makes it keyed) |
+| `{#await p}{:then v}{:catch e}{/await}` | promise states |
+| `<slot/>`, `<slot name="x"/>` | children |
+| `on:click={fn}` | event (`|preventDefault`, `|stopPropagation`, `|once`, `|capture`, `|self`) |
+| `bind:value`, `bind:checked`, `bind:group`, `bind:this` | two-way binding |
+| `class:aktif={kosul}` | conditional class |
+| `use:aksiyon={param}` | Svelte-style action: `fn(node, param) → { update?, destroy? }` |
+| `transition:ad={p}`, `in:ad`, `out:ad` | enter/leave transitions: `fade`, `slide`, `fly`, `scale`, `blur`, or your own `fn(el, p)` |
+| `animate:flip` | FLIP animation when a keyed `{#each}` reorders |
+
+**Reactivity rule:** an update is triggered by an assignment. `liste.push(x)` does not
+refresh the screen; `liste = [...liste, x]` does.
+
+## Components
+
+The example ships a small, dependency-free component set written in `.rib`:
+
+| Component | What it does |
+|---|---|
+| `Card` | surface with header, body slot and tone class |
+| `Tabs` | segmented control, emits `change` |
+| `Accordion` | one open panel, animated |
+| `Sheet` | bottom sheet dialog, closes on Escape |
+| `Avatar` | image or initials |
+| `Badge` | inline label |
+| `Skeleton` | pulsing placeholder |
+| `EmptyState` | centered placeholder with an action slot |
+
+```svelte
+<script>
+  import Card from '../bilesenler/Card.rib';
+  import Badge from '../bilesenler/Badge.rib';
+</script>
+
+<Card title="Deploys" subtitle="Last 24 hours">
+  <Badge text="Stable" tone="bg-green text-black" />
+</Card>
+```
+
+![UI kit](docs/screens/ui-desktop.png)
+
+## API
+
+English names are the primary surface; the Turkish names remain as aliases.
+
+```js
+import { title, browser, writable, readable, derived, get, onMount, onDestroy, tick, createEventDispatcher } from 'ribbath';
+import { location, navigate } from 'ribbath/router';
+```
+
+| English | Turkish alias | |
+|---|---|---|
+| `title(text)` | `baslik` | sets `document.title` (SSR-safe) |
+| `browser` | `tarayici` | `true` in the browser |
+| `writable(v, start)` | `yazilabilir` | store |
+| `readable(v, start)` | `okunabilir` | store |
+| `derived(store, fn)` | `turetilmis` | derived store |
+| `get(store)` | `al` | current value |
+| `createEventDispatcher()` | `olayYayici` | component events |
+| `location` | `konum` | current URL store |
+| `navigate(href)` | `git` | client-side navigation |
+
+## Server rendering
+
+- Pages are pre-rendered at build time; `rib baslat` serves them with SSR.
+- `<script context="sunucu">` runs only on the server (loaders, secrets).
+- `api/` files become endpoints; `fetch('/api/x')` works from components.
+- The client re-renders the SSR HTML in the same frame, so there is no flash.
+
+## Rust core
+
+`rust/rib-core` is a native, memory-safe implementation of the template parser and the
+CSS scoper. It produces the **same AST and the same CSS** as the JavaScript
+implementation, checked on every run:
+
+```
+cd rust/rib-core && cargo test          # 9 parity tests
+node test/rust-cross-check.mjs          # 74 checks, 0 differences
+```
+
+It is a separate crate and CLI (`parse-template`, `split-source`, `scope-css`, `bench`),
+not yet linked into the JS build pipeline — see the honest performance note in
+[`rust/rib-core/README.md`](rust/rib-core/README.md).
+
+## Known limits
+
+- No true hydration: the client rebuilds the SSR HTML in the same frame.
+- No bundler yet: npm packages cannot be used client-side.
+- Full reload in dev, no HMR.
+- `animate:` is list-level (FLIP), not per-element.
+- The Rust core is not in-process (no napi-rs/WASM binding yet).
+
+## Tests
+
+```
+npm test                                  # compiler + darkrib
+node test/e2e.mjs http://localhost:3000   # browser test (Chrome/Edge)
+node test/screenshots.mjs                 # regenerate docs/screens
+```
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Board](docs/screens/board-desktop.png) | ![Mobile](docs/screens/home-mobile.png) |
+
+Generated by `node test/screenshots.mjs` against the example project.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

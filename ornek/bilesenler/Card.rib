@@ -1,0 +1,19 @@
+<script>
+  // Card — a surface with an optional header and a body slot.
+  // English-named component for the global component set.
+  export let title = '';
+  export let subtitle = '';
+  export let tone = '';
+</script>
+
+<section class="ios-card {tone}">
+  {#if title || subtitle}
+    <header class="px-4 pt-4">
+      {#if title}<h3 class="text-headline">{title}</h3>{/if}
+      {#if subtitle}<p class="text-footnote text-label-2">{subtitle}</p>{/if}
+    </header>
+  {/if}
+  <div class="px-4 py-4">
+    <slot />
+  </div>
+</section>

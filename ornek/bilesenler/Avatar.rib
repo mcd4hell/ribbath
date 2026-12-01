@@ -1,0 +1,33 @@
+<script>
+  // Avatar — image or initials, sized in pixels.
+  export let name = '';
+  export let src = '';
+  export let size = 40;
+  export let tone = 'bg-fill-3';
+
+  $: initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toLocaleUpperCase('tr');
+</script>
+
+{#if src}
+  <img
+    src={src}
+    alt={name}
+    width={size}
+    height={size}
+    class="shrink-0 rounded-full object-cover"
+    style="width: {size}px; height: {size}px"
+  />
+{:else}
+  <span
+    class="grid shrink-0 place-items-center rounded-full font-semibold text-label {tone}"
+    style="width: {size}px; height: {size}px"
+    role="img"
+    aria-label={name}
+  >{initials}</span>
+{/if}
