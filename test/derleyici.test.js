@@ -149,6 +149,14 @@ await test('animate: anahtarlı listede FLIP bayrağı açar', () => {
   ok(!/animate:/.test(js), 'animate: çıktıya sızdı');
 });
 
+await test('bind:group radio ve checkbox gruplarını bağlar', () => {
+  const src = '<script>let secim = "a"; let liste = ["x"];</script><input type="radio" value="a" bind:group={secim}><input type="checkbox" value="x" bind:group={liste}>';
+  const { js } = compile(src);
+  ok(js.includes('=== ("a")') || js.includes('=== (\"a\")'), 'radio: seçili değer eşleşmesi yok');
+  ok(js.includes('new Set('), 'checkbox: küme mantığı yok');
+  ok(js.includes('.includes('), 'checkbox: başlangıç durumu yok');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`);
 process.exit(kaldi ? 1 : 0);

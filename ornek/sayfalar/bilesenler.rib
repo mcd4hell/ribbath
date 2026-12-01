@@ -1,4 +1,4 @@
-<script>
+﻿<script>
   import { baslik, onMount } from 'ribbath';
   import Bolum from '../bilesenler/Bolum.rib';
   import Ikon from '../bilesenler/Ikon.rib';
@@ -16,6 +16,8 @@
   let tint = 'tint-blue';
 
   let ayarlar = { canli: true, ssr: true, onYukleme: true, kucult: false };
+  let boy = 'orta';
+  let etiketler = ['hızlı'];
   let ses = 60;
   let arama = '';
   let uyari = false;
@@ -79,6 +81,23 @@
     </label>
   </Bolum>
 
+  <Bolum baslik="Grup" alt="bind:group: radio tek değer tutar, checkbox diziye ekler/çıkarır. Seçili: {boy} · {etiketler.join(', ') || 'yok'}">
+    <div class="ios-cell flex-wrap gap-2 py-4">
+      {#each ['küçük', 'orta', 'büyük'] as b (b)}
+        <label class="ios-btn ios-btn-gray">
+          <input type="radio" name="boy" value={b} bind:group={boy} class="mr-2" />{b}
+        </label>
+      {/each}
+    </div>
+    <div class="ios-cell flex-wrap gap-2 py-4">
+      {#each ['hızlı', 'erişilebilir', 'hafif'] as e (e)}
+        <label class="ios-btn ios-btn-gray">
+          <input type="checkbox" value={e} bind:group={etiketler} class="mr-2" />{e}
+        </label>
+      {/each}
+    </div>
+  </Bolum>
+
   <Bolum baslik="Kaydırıcı">
     <div class="ios-cell gap-4">
       <span class="text-label-2"><Ikon ad="eksi" boyut={18} /></span>
@@ -139,3 +158,4 @@
     </div>
   {/if}
 </div>
+

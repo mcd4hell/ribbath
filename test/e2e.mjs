@@ -113,6 +113,12 @@ await sleep(80);
 await ev(`[...document.querySelectorAll('.ios-alert-actions button')].find((b) => b.textContent === 'Sil').click()`);
 await sleep(80);
 check('uyarı → Sil', (await ev(`!document.querySelector('.ios-alert')`)) && (await all('.ios-cell-title')).includes('Önbellek silindi.'));
+await ev(`[...document.querySelectorAll('input[type=radio]')].find((r) => r.value === 'büyük').click()`);
+await sleep(150);
+check('bind:group (radio) tek değeri güncelledi', (await ev(`[...document.querySelectorAll('input[type=radio]')].map((r) => r.checked).join()`)) === 'false,false,true');
+await ev(`[...document.querySelectorAll('input[type=checkbox]')].find((r) => r.value === 'hafif').click()`);
+await sleep(150);
+check('bind:group (checkbox) diziye ekledi', await ev(`[...document.querySelectorAll('.ios-list-footer')].some((p) => p.textContent.includes('hafif'))`));
 
 console.log('pano');
 await git('/pano');

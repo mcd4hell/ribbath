@@ -422,7 +422,25 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
           c.push(`$$on(${v}, "change", () => { ${assign(`${v}.checked`)}; });`);
         } else if (rest === 'this') {
           late.push(assign(v) + ';');
-        } else fail(`Desteklenmeyen bağlama: bind:${rest} (value, checked, this desteklenir)`, n.at);
+        } else if (rest === 'group') {
+          // bind:group={secim} — radio: değer atanır; checkbox: diziye eklenir/çıkarılır
+          const valueAttr = n.attrs.find((a) => a.name === 'value' && a.value !== true);
+          if (!valueAttr) fail('bind:group bir value özniteliği ister: <input value={x} bind:group={secilen}>', n.at);
+          const vv = attrValue(valueAttr.value, aliases);
+          const val = { code: vv.js ?? q(vv.str), mask: vv.mask || 0 };
+          const mask = target.mask | val.mask;
+          if (inputType === 'checkbox') {
+            const set = `$$prop(${v}, "checked", (${target.code}).includes(${val.code}))`;
+            c.push(set + ';');
+            if (mask) u.push(`if ($$d & ${mask}) ${set};`);
+            c.push(`$$on(${v}, "change", () => { const $$gs = new Set(${target.code}); if (${v}.checked) $$gs.add(${val.code}); else $$gs.delete(${val.code}); ${assign('[...$$gs]')}; });`);
+          } else {
+            const set = `$$prop(${v}, "checked", (${target.code}) === (${val.code}))`;
+            c.push(set + ';');
+            if (mask) u.push(`if ($$d & ${mask}) ${set};`);
+            c.push(`$$on(${v}, "change", () => { if (${v}.checked) ${assign(val.code)}; });`);
+          }
+        } else fail(`Desteklenmeyen bağlama: bind:${rest} (value, checked, group, this desteklenir)`, n.at);
       } else if (kind === 'use') {
         // use:aksiyon={param} — Svelte tarzı aksiyon; fn(node, param) -> {update, destroy}
         const param = valExpr ? expr(valExpr.e, valExpr.at, aliases) : { code: 'undefined', mask: 0 };

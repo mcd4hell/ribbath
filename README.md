@@ -89,6 +89,7 @@ genel/                statik dosyalar, kökten sunulur / static files
 | `on:click={fn}`, `on:submit\|preventDefault={fn}` | DOM olayı (`preventDefault`, `stopPropagation`, `self`, `once`, `capture`, `passive`) |
 | `<Bilesen on:degisti={(e) => e.detay} />` | bileşen olayı (`olayYayici()`) / component event |
 | `bind:value={x}`, `bind:checked={x}`, `bind:this={el}` | iki yönlü bağlama / two-way binding |
+| `bind:group={x}` | radio grubu tek değer, checkbox grubu dizi / radio group single value, checkbox group array |
 | `use:aksiyon={param}` | Svelte tarzı aksiyon: `fn(node, param) -> { update?, destroy? }`, parametre değişince `update`, yok olunca `destroy` / Svelte-style action |
 | `transition:ad={p}`, `in:ad={p}`, `out:ad={p}` | geçiş animasyonu: `fade`, `slide`, `fly`, `scale`, `blur` + özel `fn(el,p)`; `p.duration/delay/easing`, çıkış-animasyonu ile kaldırma / transitions (Web Animations API) |
 | `animate:flip` | anahtarlı `{#each}` içinde sıra değişince satırlar FLIP ile kayar / FLIP animation when a keyed list reorders |
