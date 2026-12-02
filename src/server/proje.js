@@ -134,27 +134,90 @@ export function compileClient(root, rel, { build = false } = {}) {
   }).js;
 }
 
-// esbuild plugin: ribbath runtime + router importlarını gerçek dosyalara yönlendirir.
-const RIB_ESB_PLUGIN = {
-  name: 'ribbath',
-  setup(b) {
-    b.onResolve({ filter: /^ribbath(\/|$)/ }, (args) => ({
-      path: args.path === 'ribbath' ? path.join(RUNTIME_DIR, 'index.js') : path.join(RUNTIME_DIR, args.path.slice('ribbath'.length) + '.js'),
-    }));
-    b.onResolve({ filter: /^\/_rib(\/|$)/ }, (args) => ({
-      path: path.join(RUNTIME_DIR, args.path.slice('/_rib/'.length).replace(/\.js$/, '') + '.js'),
-    }));
-  },
+// Not: esbuild'de `ribbath`, `ribbath/*` ve `/_rib/*` bilerek external bırakılır. Böylece
+// paketlenen modüller çalışma zamanını içine gömmez; tarayıcı import-map (veya kök URL)
+// üzerinden TEK bir çalışma zamanı örneğine çözer ve store'lar iki kopya olmaz.
+
+/** Bare (npm paketi) import içeriyor mu? (örn. from 'acorn', import('pkg'), import 'pkg')
+ *  `ribbath` / `ribbath/*` import-map ile çözüldüğü için sayılmaz. */
+export const hasBareImport = (js) => {
+  for (const m of js.matchAll(/(?:from\s*|import\s*\(?\s*)["']([A-Za-z@][^"']*)["']/g)) {
+    const s = m[1];
+    if (s !== 'ribbath' && !s.startsWith('ribbath/')) return true;
+  }
+  return false;
 };
 
-/** Bare (npm paketi) import içeriyor mu? (örn. from 'acorn', import('pkg'), import 'pkg') */
-export const hasBareImport = (js) => /(?:from\s*|import\s*\(?\s*)["']([A-Za-z@][^"']*)["']/.test(js);
+/** .env dosyalarını yükler: .env, .env.local, .env.<mode>, .env.<mode>.local
+ *  Yalnızca RIB_ önekli değerler tarayıcıya açılır; tümü sunucuda process.env'e yazılır. */
+export function loadEnv(root, mode = 'development') {
+  const env = {};
+  for (const f of ['.env', '.env.local', `.env.${mode}`, `.env.${mode}.local`]) {
+    const p = path.join(root, f);
+    if (!fs.existsSync(p)) continue;
+    for (const satir of fs.readFileSync(p, 'utf8').split(/\r?\n/)) {
+      const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(satir);
+      if (!m) continue;
+      let v = m[2];
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+      else v = v.replace(/\s+#.*$/, '');
+      env[m[1]] = v;
+    }
+  }
+  const herkese = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (k.startsWith('RIB_')) herkese[k] = v;
+    if (process.env[k] === undefined) process.env[k] = v;
+  }
+  return herkese;
+}
+
+/** import.meta.env / process.env için esbuild define haritası */
+export function envTanimlari(env = {}, { prod = false, processEnv = true } = {}) {
+  const d = {
+    // Tanımsız anahtarlar (`import.meta.env.YOK`) TypeError yerine undefined versin.
+    'import.meta.env': '{}',
+    'import.meta.env.MODE': JSON.stringify(prod ? 'production' : 'development'),
+    'import.meta.env.DEV': String(!prod),
+    'import.meta.env.PROD': String(prod),
+  };
+  if (processEnv) {
+    d['process.env.NODE_ENV'] = JSON.stringify(prod ? 'production' : 'development');
+  }
+  for (const [k, v] of Object.entries(env)) {
+    d[`import.meta.env.${k}`] = JSON.stringify(v);
+    if (processEnv) d[`process.env.${k}`] = JSON.stringify(v);
+  }
+  return d;
+}
+
+/** Derlenmiş modüldeki import.meta.env / process.env referanslarını sabitlere çevirir.
+ *  İstemci modunda `process` yoksa tanımsız anahtarlar ReferenceError vermesin diye
+ *  küçük bir shim eklenir (Next.js'in webpack shim'i gibi). */
+export async function envIleDerle(icerik, define) {
+  if (!define || !/(import\.meta\.env|process\.env)/.test(icerik)) return icerik;
+  const istemci = Object.prototype.hasOwnProperty.call(define, 'process.env.NODE_ENV');
+  const shim = istemci && /process\.env/.test(icerik);
+  const sonuc = await esbuildBuild({
+    stdin: { contents: icerik, resolveDir: PKG, loader: 'js' },
+    bundle: false,
+    format: 'esm',
+    write: false,
+    minify: false,
+    target: 'es2022',
+    logLevel: 'silent',
+    define,
+    banner: shim ? { js: 'var process=(typeof globalThis!=="undefined"&&globalThis.process)||{env:{}};' } : undefined,
+  });
+  const out = sonuc.outputFiles && sonuc.outputFiles[0];
+  return out ? out.text : icerik;
+}
 
 /**
  * İçeriği esbuild ile paketler: npm paketleri (bare import) + ribbath runtime + proje içi
  * modüller tek dosyaya gider, minifiye olur. resolveDir: iç içe importların çözümlendiği kısım.
  */
-export async function esbuildIstemci(icerik, resolveDir) {
+export async function esbuildIstemci(icerik, resolveDir, define = null) {
   const sonuc = await esbuildBuild({
     stdin: { contents: icerik, resolveDir, loader: 'js' },
     bundle: true,
@@ -164,16 +227,19 @@ export async function esbuildIstemci(icerik, resolveDir) {
     minify: true,
     target: 'es2022',
     logLevel: 'silent',
-    plugins: [RIB_ESB_PLUGIN],
+    define: define || {},
+    external: ['ribbath', 'ribbath/*', '/_rib/*'],
   });
   const out = sonuc.outputFiles && sonuc.outputFiles[0];
   if (!out || !out.text) throw new Error('esbuild paket çıktısı üretilemedi');
   return out.text;
 }
 
-/** Tüm .rib dosyalarını SSR modülü olarak outDir içine yazar. */
-export function compileSsrAll(root, outDir) {
+/** Tüm .rib dosyalarını SSR modülü olarak outDir içine yazar. env verilirse
+ *  import.meta.env.* sabitlenir (process.env sunucuda çalışma zamanında kalır). */
+export async function compileSsrAll(root, outDir, { env = null } = {}) {
   fs.rmSync(outDir, { recursive: true, force: true });
+  const define = env ? envTanimlari(env, { prod: true, processEnv: false }) : null;
   for (const rel of ribFiles(root)) {
     const src = fs.readFileSync(path.join(root, rel), 'utf8');
     const srcDir = path.dirname(path.join(root, rel));
@@ -191,7 +257,7 @@ export function compileSsrAll(root, outDir) {
     });
     const out = path.join(outDir, rel + '.js');
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, js);
+    fs.writeFileSync(out, await envIleDerle(js, define));
   }
 }
 

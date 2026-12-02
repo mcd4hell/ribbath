@@ -17,6 +17,9 @@
     ['rib baslat', 'üretim sunucusu'],
     ['rib yeni', 'yeni proje'],
   ];
+  // .env dosyasından gelir; derlemede sabitlenir (tarayıcıya yalnızca RIB_ önekli değerler gider)
+  const siteAdi = import.meta.env.RIB_SITE_ADI;
+  const surum = import.meta.env.RIB_SURUM;
 </script>
 
 <h1 class="ios-large-title pb-6 pt-6 md:pt-12">Hakkında</h1>
@@ -40,4 +43,15 @@
       <span class="ios-cell-title text-right text-subheadline text-label-2">{a}</span>
     </div>
   {/each}
+</Bolum>
+
+<Bolum baslik="Ortam değişkenleri">
+  <div class="ios-cell">
+    <code class="text-subheadline text-tint">RIB_SITE_ADI</code>
+    <span class="ios-cell-title text-right text-subheadline text-label-2">{siteAdi}</span>
+  </div>
+  <div class="ios-cell">
+    <code class="text-subheadline text-tint">RIB_SURUM</code>
+    <span class="ios-cell-title text-right text-subheadline text-label-2">{surum}</span>
+  </div>
 </Bolum>

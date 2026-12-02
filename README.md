@@ -244,9 +244,35 @@ Herhangi bir npm paketi doğrudan bileşen betiğinde kullanılabilir:
 ```
 
 `rib derle` ve `rib gelistir`, bare import içeren modülleri **esbuild** ile paketler:
-`node_modules` çözümlenir, `ribbath` runtime + router gerçek dosyalarına yönlendirilir,
-çıktı tek dosya ESM olarak küçültülür. Böylece Next.js'teki gibi `npm install` → `import`
-akışı çalışır; tarayıcıda import-map gerekmez.
+`node_modules` çözümlenir ve çıktı tek dosya ESM olarak küçültülür. Böylece Next.js'teki gibi
+`npm install` → `import` akışı çalışır; tarayıcıda import-map gerekmez.
+
+`ribbath` / `ribbath/*` / `/_rib/*` bilerek **external** bırakılır: çalışma zamanı paketlenen
+dosyanın içine gömülmez, import-map üzerinden tek bir örneğe çözülür. Böylece store'lar iki
+kopya olmaz ve paket boyutu şişmez.
+
+## Ortam değişkenleri / Environment variables
+
+`.env`, `.env.local`, `.env.<mode>`, `.env.<mode>.local` dosyaları (bu sırayla, sonraki öncekini ezer)
+`rib gelistir` ve `rib derle` sırasında yüklenir:
+
+```bash
+# .env
+RIB_SITE_ADI=Ribbath
+RIB_SURUM=0.1.0
+GIZLI_ANAHTAR=bu-deger-tarayiciya-gitmez
+```
+
+```rib
+<script>
+  const ad = import.meta.env.RIB_SITE_ADI; // derlemede sabitlenir
+  const anahtar = process.env.GIZLI_ANAHTAR; // yalnızca sunucu bloklarında
+</script>
+```
+
+- **Yalnızca `RIB_` önekli** değerler istemciye gömülür; diğerleri sunucuda `process.env`'de kalır.
+- `import.meta.env.MODE` / `DEV` / `PROD` otomatik tanımlıdır.
+- Değerler derleme anında sabitlenir; `.env` değişince geliştirme sunucusu yeniden derler.
 
 ## Bilinen sınırlar / Known limits
 

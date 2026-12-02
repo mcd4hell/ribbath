@@ -163,14 +163,41 @@ Any npm package can be imported directly in a component script:
 ```
 
 `rib build` and `rib dev` bundle any module that contains a bare import with
-**esbuild**: `node_modules` is resolved, `ribbath` runtime + router are mapped to their
-real files, and the result is minified into a single ESM file. The Next.js-style
-`npm install` → `import` flow works without a browser import map.
+**esbuild**: `node_modules` is resolved and the result is minified into a single ESM
+file, so the Next.js-style `npm install` → `import` flow works without a browser
+import map.
+
+`ribbath` / `ribbath/*` / `/_rib/*` are deliberately left **external**: the runtime is
+never inlined into a bundled file, so the import map resolves one single instance.
+That keeps stores from being duplicated and the bundle small.
+
+## Environment variables
+
+`.env`, `.env.local`, `.env.<mode>` and `.env.<mode>.local` files are loaded (in that
+order, later files overriding earlier ones) by both `rib dev` and `rib build`:
+
+```bash
+# .env
+RIB_SITE_NAME=Ribbath
+RIB_VERSION=0.1.0
+SECRET_KEY=this-value-never-reaches-the-browser
+```
+
+```rib
+<script>
+  const name = import.meta.env.RIB_SITE_NAME; // inlined at build time
+  const key = process.env.SECRET_KEY;        // server blocks only
+</script>
+```
+
+- Only values prefixed with **`RIB_`** are inlined into the client; everything else stays
+  in the server's `process.env`.
+- `import.meta.env.MODE` / `DEV` / `PROD` are defined automatically.
+- Values are frozen at build time; editing `.env` makes the dev server rebuild.
 
 ## Known limits
 
 - No true hydration: the client rebuilds the SSR HTML in the same frame.
-- No bundler yet: npm packages cannot be used client-side.
 - Full reload in dev, no HMR.
 - `animate:` is list-level (FLIP), not per-element.
 - The Rust core is not in-process (no napi-rs/WASM binding yet).

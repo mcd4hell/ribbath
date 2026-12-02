@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {
   PKG, RUNTIME_DIR, MIME, posix, ribFiles, jsFiles, scanPages, routesModule, compileClient, compileSsrAll,
   renderDocument, loadPageData, matchPage, dataPathFrom, send, safeFile, serveFile, handleApi, jsonData,
-  loadConfig, darkribCss, hasBareImport, esbuildIstemci,
+  loadConfig, darkribCss, hasBareImport, esbuildIstemci, loadEnv, envTanimlari, envIleDerle,
 } from './proje.js';
 
 async function minifyJs(code) {
@@ -44,16 +44,18 @@ export async function gelistir(root, port = 3000) {
   let ssrError = null;
   let project = scanPages(root);
   let config = await loadConfig(root);
+  let env = loadEnv(root, 'development');
   let cssCache = null;
   const clientCache = new Map();
+  const envCache = new Map();
   const clients = new Set();
   const cssHref = () => (config.darkrib ? '/_rib/darkrib.css' : null);
 
-  function ensureSsr() {
+  async function ensureSsr() {
     if (ssrDir) return;
     version++;
     const dir = path.join(ssrBase, 'v' + version);
-    try { compileSsrAll(root, dir); ssrDir = dir; ssrError = null; } catch (e) { ssrError = e; }
+    try { await compileSsrAll(root, dir, { env }); ssrDir = dir; ssrError = null; } catch (e) { ssrError = e; }
     // eski sürümleri temizle
     if (fs.existsSync(ssrBase)) for (const d of fs.readdirSync(ssrBase)) if (d !== 'v' + version) fs.rmSync(path.join(ssrBase, d), { recursive: true, force: true });
   }
@@ -66,10 +68,12 @@ export async function gelistir(root, port = 3000) {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       clientCache.clear();
+      envCache.clear();
       ssrDir = null;
       cssCache = null;
       project = scanPages(root);
       if (/rib\.config/.test(f)) config = await loadConfig(root);
+      if (/(^|\/)\.env/.test(f)) env = loadEnv(root, 'development');
       log(renk(2, `değişti: ${f}`));
       for (const c of clients) c.write('data: yenile\n\n');
     }, 40);
@@ -98,7 +102,7 @@ export async function gelistir(root, port = 3000) {
       if (p.startsWith('/_rib/veri/')) {
         const hit = matchPage(project.pages, dataPathFrom(p));
         if (!hit) return send(req, res, 404, '{"veri":null}', MIME['.json']);
-        ensureSsr();
+        await ensureSsr();
         if (ssrError) throw ssrError;
         const r = await loadPageData(ssrDir, hit.page, { params: hit.params, url: new URL(dataPathFrom(p) + url.search, url), istek: req });
         return jsonData(req, res, r.veri);
@@ -122,7 +126,10 @@ export async function gelistir(root, port = 3000) {
             compiled = `throw new Error(${JSON.stringify(e.message)});`;
           }
           // Bare import (npm paketi) varsa esbuild ile paketle → derlenmiş modül bağımsız olur.
-          js = hasBareImport(compiled) ? await esbuildIstemci(compiled, path.dirname(path.join(root, rel))) : compiled;
+          const define = envTanimlari(env);
+          js = hasBareImport(compiled)
+            ? await esbuildIstemci(compiled, path.dirname(path.join(root, rel)), define)
+            : await envIleDerle(compiled, define);
           clientCache.set(rel, js);
         }
         return send(req, res, 200, js, MIME['.js'], { 'cache-control': 'no-cache' });
@@ -130,13 +137,30 @@ export async function gelistir(root, port = 3000) {
       // Projedeki düz JS/CSS modülleri (api/ hariç)
       if (/\.(m?js|css)$/.test(p)) {
         const file = safeFile(root, p);
-        if (file && !/^(api|node_modules|dist|\.rib)\//.test(posix(path.relative(root, file)))) return serveFile(req, res, file);
+        if (file && !/^(api|node_modules|dist|\.rib)\//.test(posix(path.relative(root, file)))) {
+          if (/\.m?js$/.test(p)) {
+            const src = fs.readFileSync(file, 'utf8');
+            // npm paketi import eden modül → esbuild ile paketle (tarayıcı bare import çözemez)
+            if (hasBareImport(src)) {
+              let out = envCache.get(file + '\0bundle');
+              if (!out) { out = await esbuildIstemci(src, path.dirname(file), envTanimlari(env)); envCache.set(file + '\0bundle', out); }
+              return send(req, res, 200, out, MIME['.js'], { 'cache-control': 'no-cache' });
+            }
+            // import.meta.env / process.env kullanıyorsa değerleri sabitle
+            if (/(import\.meta\.env|process\.env)/.test(src)) {
+              let out = envCache.get(file);
+              if (!out) { out = await envIleDerle(src, envTanimlari(env)); envCache.set(file, out); }
+              return send(req, res, 200, out, MIME['.js'], { 'cache-control': 'no-cache' });
+            }
+          }
+          return serveFile(req, res, file);
+        }
         return send(req, res, 404, 'bulunamadı', MIME['.txt']);
       }
       if (path.extname(p)) return send(req, res, 404, 'bulunamadı', MIME['.txt']);
 
       // Sayfa: sunucuda render et
-      ensureSsr();
+      await ensureSsr();
       if (ssrError) hataLog(ssrError);
       const { html, status } = await renderDocument({
         ssrDir: ssrError ? null : ssrDir, project, url, istek: req, pageUrl, dev: true, config, cssHref: cssHref(),
@@ -171,8 +195,10 @@ export async function derle(root) {
   if (fs.existsSync(pub)) fs.cpSync(pub, dist, { recursive: true });
 
   const config = await loadConfig(root);
+  const env = loadEnv(root, 'production');
+  const define = envTanimlari(env, { prod: true });
 
-  // 2) istemci modülleri (esbuild ile küçültülür)
+  // 2) istemci modülleri (npm paketi varsa önce paketlenir, sonra esbuild ile küçültülür)
   let count = 0, hamBoyut = 0, kucukBoyut = 0;
   const queue = [];
   const yaz = async (out, js) => {
@@ -182,8 +208,19 @@ export async function derle(root) {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, min);
   };
+  /** Bare import varsa esbuild ile tek dosyaya paketle (minify öncesi — minify edilmiş
+   *  kodu tekrar ayrıştırmak kapsam yeniden adlandırmasında çakışabiliyor). */
+  const paketle = async (js, kaynakDizin, etiket) => {
+    if (!hasBareImport(js)) return js;
+    log(`npm paket paketlendi: ${etiket}`);
+    return await esbuildIstemci(js, kaynakDizin, define);
+  };
   for (const rel of ribFiles(root)) {
-    const js = compileClient(root, rel, { build: true });
+    const js = await paketle(
+      await envIleDerle(compileClient(root, rel, { build: true }), define),
+      path.dirname(path.join(root, rel)),
+      rel,
+    );
     await yaz(path.join(app, rel + '.js'), js);
     queue.push([rel, js]);
     count++;
@@ -201,30 +238,9 @@ export async function derle(root) {
       if (copied.has(dep) || !projectJs.has(dep)) continue;
       copied.add(dep);
       const src = fs.readFileSync(path.join(root, dep), 'utf8');
-      await yaz(path.join(app, dep), src);
-      queue.push([dep, src]);
-    }
-  }
-
-  // 2b) Bare import (npm paketi) içeren modülleri esbuild ile paketle → tek dosyaya gider.
-  {
-    const appAlt = path.join(dist, '_rib', 'app');
-    const dosyalar = [];
-    const gez = (d, tab) => {
-      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-        const p = path.join(d, e.name);
-        if (e.isDirectory()) gez(p, tab + e.name + '/');
-        else if (e.name.endsWith('.js')) dosyalar.push(tab + e.name);
-      }
-    };
-    gez(appAlt, '');
-    for (const rel of dosyalar) {
-      const f = path.join(appAlt, rel);
-      const js = fs.readFileSync(f, 'utf8');
-      if (!hasBareImport(js)) continue;
-      log(`npm paket paketlendi: ${rel}`);
-      const kod = await esbuildIstemci(js, path.dirname(f));
-      fs.writeFileSync(f, kod);
+      const js = await paketle(await envIleDerle(src, define), path.dirname(path.join(root, dep)), dep);
+      await yaz(path.join(app, dep), js);
+      queue.push([dep, js]);
     }
   }
 
@@ -247,7 +263,7 @@ export async function derle(root) {
   // 3) sunucu (SSR) modülleri — dist/ dışında tutulur, statik hostinge asla gitmez
   const serverOut = path.join(root, '.rib', 'sunucu');
   const ssrDir = path.join(serverOut, 'moduller');
-  compileSsrAll(root, ssrDir);
+  await compileSsrAll(root, ssrDir, { env });
   fs.writeFileSync(path.join(serverOut, 'proje.json'), JSON.stringify({ ...project, cssHref }, null, 1));
 
   // 4) statik rotaları önceden HTML'e çevir
@@ -293,6 +309,7 @@ export async function baslat(root, port = 3000) {
   const ssrDir = path.join(serverOut, 'moduller');
   const pageUrl = (rel) => '/_rib/app/' + rel + '.js';
   const config = await loadConfig(root);
+  loadEnv(root, 'production');
   const cssHref = project.cssHref;
 
   const server = http.createServer(async (req, res) => {

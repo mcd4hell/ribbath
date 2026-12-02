@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { compile } from '../src/compiler/index.js';
 import { scopeCss } from '../src/compiler/css.js';
-import { ribFiles, compileClient, compileSsrAll, scanPages, matchPage } from '../src/server/proje.js';
+import { ribFiles, compileClient, compileSsrAll, scanPages, matchPage, hasBareImport, esbuildIstemci, loadEnv, envTanimlari, envIleDerle } from '../src/server/proje.js';
 
 const ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
 const ORNEK = path.join(ROOT, 'ornek');
@@ -100,7 +100,7 @@ await test('rotalar dosyalardan çıkarılır', () => {
 
 await test('sayfalar sunucuda HTML olarak oluşturulur', async () => {
   const dir = path.join(tmp, 'ssr');
-  compileSsrAll(ORNEK, dir);
+  await compileSsrAll(ORNEK, dir);
   const imp = async (rel) => import(pathToFileURL(path.join(dir, rel + '.js')).href);
   const mod = await imp('sayfalar/blog/[id].rib');
   const veri = await mod.yukle({ params: { id: 'merhaba' } });
@@ -155,6 +155,84 @@ await test('bind:group radio ve checkbox gruplarını bağlar', () => {
   ok(js.includes('=== ("a")') || js.includes('=== (\"a\")'), 'radio: seçili değer eşleşmesi yok');
   ok(js.includes('new Set('), 'checkbox: küme mantığı yok');
   ok(js.includes('.includes('), 'checkbox: başlangıç durumu yok');
+});
+
+console.log('npm paketleri ve ortam değişkenleri');
+
+await test('hasBareImport: ribbath import-map ile çözülür, npm paketi sayılmaz', () => {
+  ok(!hasBareImport("import { a } from 'ribbath';"), 'ribbath bare sayıldı');
+  ok(!hasBareImport("import r from 'ribbath/router';"), 'ribbath/router bare sayıldı');
+  ok(!hasBareImport("import { a } from './lib/x.js';"), 'göreli import bare sayıldı');
+  ok(!hasBareImport("import { a } from '/_rib/index.js';"), '/_rib bare sayıldı');
+  ok(!hasBareImport("const s = 'text from here';"), 'düz metin bare sayıldı');
+  ok(hasBareImport("import { parse } from 'acorn';"), 'acorn bare sayılmadı');
+  ok(hasBareImport("import 'acorn';"), 'yan etkili import bare sayılmadı');
+  ok(hasBareImport("const m = await import('acorn');"), 'dinamik import bare sayılmadı');
+});
+
+await test('esbuildIstemci: npm paketini gömer, çalışma zamanı external kalır', async () => {
+  const src = "import { yazilabilir } from 'ribbath';\nimport { parse } from 'acorn';\nexport const s = yazilabilir(parse('1'));";
+  const out = await esbuildIstemci(src, ROOT);
+  ok(/from\s*["']ribbath["']/.test(out), `ribbath external değil:\n${out.slice(0, 200)}`);
+  ok(out.length > 1000, 'npm paketi gömülmedi');
+  ok(!/from\s*["']acorn["']/.test(out), 'acorn external kaldı');
+});
+
+await test('esbuildIstemci: /_rib/* da external (tek çalışma zamanı örneği)', async () => {
+  const src = "import { $$component } from '/_rib/index.js';\nimport { parse } from 'acorn';\nexport const x = $$component(() => parse('1'));";
+  const out = await esbuildIstemci(src, ROOT);
+  ok(out.includes('/_rib/index.js'), `/_rib external değil:\n${out.slice(0, 200)}`);
+  ok(!/from\s*["']acorn["']/.test(out), 'acorn external kaldı');
+});
+await test('.env dosyaları öncelik sırasıyla yüklenir, yalnızca RIB_ öneki tarayıcıya açılır', async () => {
+  const d = path.join(tmp, 'env');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, '.env'), 'RIB_ADI=temel\nGIZLI=1\n# yorum\nRIB_TIRNAK="a b"\n');
+  fs.writeFileSync(path.join(d, '.env.local'), 'RIB_ADI=yerel\n');
+  fs.writeFileSync(path.join(d, '.env.production'), 'RIB_ADI=uretim\n');
+  const dev = loadEnv(d, 'development');
+  ok(dev.RIB_ADI === 'yerel', `.env.local önceliği yok: ${dev.RIB_ADI}`);
+  ok(dev.RIB_TIRNAK === 'a b', 'tırnaklar soyulmadı');
+  ok(!('GIZLI' in dev), 'GIZLI tarayıcıya açıldı');
+  ok(process.env.GIZLI === '1', 'GIZLI process.env\'e yazılmadı');
+  const prod = loadEnv(d, 'production');
+  ok(prod.RIB_ADI === 'uretim', `.env.production önceliği yok: ${prod.RIB_ADI}`);
+  delete process.env.GIZLI;
+});
+
+await test('envIleDerle import.meta.env / process.env referanslarını sabitler', async () => {
+  const kod = 'const a = import.meta.env.RIB_API; const b = import.meta.env.PROD; const c = process.env.RIB_API; export { a, b, c };';
+  const out = await envIleDerle(kod, envTanimlari({ RIB_API: 'https://x.dev' }, { prod: true }));
+  ok(out.includes('"https://x.dev"'), `RIB_API sabitlenmedi:\n${out}`);
+  ok(!/import\.meta\.env|process\.env/.test(out), `referans kaldı:\n${out}`);
+  ok(/true/.test(out), 'PROD true olmadı');
+});
+
+await test('envIleDerle env kullanmayan kodu değiştirmez', async () => {
+  const kod = 'export const x = 1;';
+  ok((await envIleDerle(kod, envTanimlari({ RIB_A: 'b' }))) === kod, 'kod değişti');
+});
+
+await test('istemci için process.env tanımsız anahtarlarda ReferenceError üretmez', async () => {
+  const out = await envIleDerle('export const x = process.env.YOK_BOYLE;', envTanimlari({}));
+  ok(/var process=/.test(out), `process shim eklenmedi:\n${out}`);
+  ok(out.includes('process.env.YOK_BOYLE'), `anahtar korunmadı:\n${out}`);
+  // shim olmadan `process` tanımsız olurdu → çalıştırıp doğrula
+  const mod = await import('data:text/javascript;base64,' + Buffer.from(out).toString('base64'));
+  ok(mod.x === undefined, `beklenen undefined, gelen ${mod.x}`);
+});
+
+await test('tanımsız import.meta.env anahtarı TypeError üretmez', async () => {
+  const out = await envIleDerle('export const x = import.meta.env.YOK_BOYLE;', envTanimlari({}));
+  ok(!/import\.meta\.env/.test(out), `import.meta.env kaldı:\n${out}`);
+  const mod = await import('data:text/javascript;base64,' + Buffer.from(out).toString('base64'));
+  ok(mod.x === undefined, `beklenen undefined, gelen ${mod.x}`);
+});
+
+await test('sunucu (SSR) modunda process shim eklenmez', async () => {
+  const out = await envIleDerle('export const x = process.env.RIB_A;', envTanimlari({ RIB_A: 'v' }, { prod: true, processEnv: false }));
+  ok(!/var process=/.test(out), 'SSR çıktısına shim sızdı');
+  ok(out.includes('process.env.RIB_A'), 'SSR process.env çalışma zamanında kalmalı');
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });
