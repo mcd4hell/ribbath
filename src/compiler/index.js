@@ -118,11 +118,18 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       continue;
     } else if (st.type === 'ExportNamedDeclaration') {
       if (!st.declaration) fail('Bileşenlerde yalnızca `export let` ve `export function` kullanılabilir', scriptOffset + st.start);
-      body += slice(st.declaration.start, st.declaration.end) + '\n';
       if (st.declaration.type === 'VariableDeclaration') {
-        for (const d of st.declaration.declarations) for (const n of patternNames(d.id)) body += `if (${q(n)} in $$props) ${n} = $$props[${q(n)}];\n`;
+        // Props ile ezilebilecek isimler → `const` atanamaz, `let` olarak yazılır.
+        const adlar = [];
+        for (const d of st.declaration.declarations) for (const n of patternNames(d.id)) adlar.push(n);
+        let decl = slice(st.declaration.start, st.declaration.end);
+        if (adlar.length && st.declaration.kind === 'const') decl = decl.replace(/^const\s+/, 'let ');
+        body += decl + '\n';
+        for (const n of adlar) body += `if (${q(n)} in $$props) ${n} = $$props[${q(n)}];\n`;
+        body += subs;
+      } else {
+        body += slice(st.declaration.start, st.declaration.end) + '\n' + subs;
       }
-      body += subs;
     } else if (st.type === 'ExportDefaultDeclaration' || st.type === 'ExportAllDeclaration') {
       fail('Bileşenler `export default` kullanamaz; bileşenin kendisi varsayılan dışa aktarımdır', scriptOffset + st.start);
     } else {
