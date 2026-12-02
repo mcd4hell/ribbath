@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {
   PKG, RUNTIME_DIR, MIME, posix, ribFiles, jsFiles, scanPages, routesModule, compileClient, compileSsrAll,
   renderDocument, loadPageData, matchPage, dataPathFrom, send, safeFile, serveFile, handleApi, jsonData,
-  loadConfig, darkribCss,
+  loadConfig, darkribCss, hasBareImport, esbuildIstemci,
 } from './proje.js';
 
 async function minifyJs(code) {
@@ -116,10 +116,13 @@ export async function gelistir(root, port = 3000) {
         const rel = posix(path.relative(root, file));
         let js = clientCache.get(rel);
         if (!js) {
-          try { js = compileClient(root, rel); } catch (e) {
+          let compiled = '';
+          try { compiled = compileClient(root, rel); } catch (e) {
             hataLog(e);
-            js = `throw new Error(${JSON.stringify(e.message)});`;
+            compiled = `throw new Error(${JSON.stringify(e.message)});`;
           }
+          // Bare import (npm paketi) varsa esbuild ile paketle → derlenmiş modül bağımsız olur.
+          js = hasBareImport(compiled) ? await esbuildIstemci(compiled, path.dirname(path.join(root, rel))) : compiled;
           clientCache.set(rel, js);
         }
         return send(req, res, 200, js, MIME['.js'], { 'cache-control': 'no-cache' });
@@ -202,6 +205,29 @@ export async function derle(root) {
       queue.push([dep, src]);
     }
   }
+
+  // 2b) Bare import (npm paketi) içeren modülleri esbuild ile paketle → tek dosyaya gider.
+  {
+    const appAlt = path.join(dist, '_rib', 'app');
+    const dosyalar = [];
+    const gez = (d, tab) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) gez(p, tab + e.name + '/');
+        else if (e.name.endsWith('.js')) dosyalar.push(tab + e.name);
+      }
+    };
+    gez(appAlt, '');
+    for (const rel of dosyalar) {
+      const f = path.join(appAlt, rel);
+      const js = fs.readFileSync(f, 'utf8');
+      if (!hasBareImport(js)) continue;
+      log(`npm paket paketlendi: ${rel}`);
+      const kod = await esbuildIstemci(js, path.dirname(f));
+      fs.writeFileSync(f, kod);
+    }
+  }
+
   await yaz(path.join(dist, '_rib', 'index.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'index.js'), 'utf8'));
   await yaz(path.join(dist, '_rib', 'router.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'router.js'), 'utf8'));
   const project = scanPages(root);

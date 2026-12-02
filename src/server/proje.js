@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { build as esbuildBuild } from 'esbuild';
 import { compile, hasServerScript } from '../compiler/index.js';
 
 export const PKG = path.resolve(fileURLToPath(import.meta.url), '../../..');
@@ -131,6 +132,43 @@ export function compileClient(root, rel, { build = false } = {}) {
     generate: 'dom',
     resolveImport: (s) => (s === 'ribbath' ? '/_rib/index.js' : s === 'ribbath/router' ? '/_rib/router.js' : build && s.endsWith('.rib') ? s + '.js' : s),
   }).js;
+}
+
+// esbuild plugin: ribbath runtime + router importlarını gerçek dosyalara yönlendirir.
+const RIB_ESB_PLUGIN = {
+  name: 'ribbath',
+  setup(b) {
+    b.onResolve({ filter: /^ribbath(\/|$)/ }, (args) => ({
+      path: args.path === 'ribbath' ? path.join(RUNTIME_DIR, 'index.js') : path.join(RUNTIME_DIR, args.path.slice('ribbath'.length) + '.js'),
+    }));
+    b.onResolve({ filter: /^\/_rib(\/|$)/ }, (args) => ({
+      path: path.join(RUNTIME_DIR, args.path.slice('/_rib/'.length).replace(/\.js$/, '') + '.js'),
+    }));
+  },
+};
+
+/** Bare (npm paketi) import içeriyor mu? (örn. from 'acorn', import('pkg'), import 'pkg') */
+export const hasBareImport = (js) => /(?:from\s*|import\s*\(?\s*)["']([A-Za-z@][^"']*)["']/.test(js);
+
+/**
+ * İçeriği esbuild ile paketler: npm paketleri (bare import) + ribbath runtime + proje içi
+ * modüller tek dosyaya gider, minifiye olur. resolveDir: iç içe importların çözümlendiği kısım.
+ */
+export async function esbuildIstemci(icerik, resolveDir) {
+  const sonuc = await esbuildBuild({
+    stdin: { contents: icerik, resolveDir, loader: 'js' },
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    write: false,
+    minify: true,
+    target: 'es2022',
+    logLevel: 'silent',
+    plugins: [RIB_ESB_PLUGIN],
+  });
+  const out = sonuc.outputFiles && sonuc.outputFiles[0];
+  if (!out || !out.text) throw new Error('esbuild paket çıktısı üretilemedi');
+  return out.text;
 }
 
 /** Tüm .rib dosyalarını SSR modülü olarak outDir içine yazar. */

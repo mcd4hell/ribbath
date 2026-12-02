@@ -232,6 +232,22 @@ kayıt doğrulaması (e-posta biçimi, şifre uzunluğu, çift şifre), giriş (
 
 Rubbath’in sıralaması: gerçek kırılma (`feDisplacementMap` + renk ayrışması) + derlenmiş framework + sanal DOM yokluğu. Benzer sistemler mevcut; Ribbath'in ayrı tasarımı derlenmiş `.rib` akışında bu efekti runtime bağımlılığı olmadan sunmak.
 
+## npm paketleri / Bundler
+
+Herhangi bir npm paketi doğrudan bileşen betiğinde kullanılabilir:
+
+```rib
+<script>
+  import { parse } from 'acorn';
+  export function parseKod(k) { return parse(k, { ecmaVersion: 'latest' }); }
+</script>
+```
+
+`rib derle` ve `rib gelistir`, bare import içeren modülleri **esbuild** ile paketler:
+`node_modules` çözümlenir, `ribbath` runtime + router gerçek dosyalarına yönlendirilir,
+çıktı tek dosya ESM olarak küçültülür. Böylece Next.js'teki gibi `npm install` → `import`
+akışı çalışır; tarayıcıda import-map gerekmez.
+
 ## Bilinen sınırlar / Known limits
 
 - İlk yüklemede istemci, sunucunun HTML'ini aynı karede yeniden oluşturuyor (titreme olmaz). Gerçek hidrasyon henüz yok.

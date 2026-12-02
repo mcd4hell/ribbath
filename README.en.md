@@ -151,6 +151,22 @@ validation (email format, password length, confirm), login (`{ ok, error }`), lo
 session restore on mount (`yukle`). Registered credentials are kept in localStorage
 (demo hash).
 
+## npm packages & bundler
+
+Any npm package can be imported directly in a component script:
+
+```rib
+<script>
+  import { parse } from 'acorn';
+  export function parseCode(src) { return parse(src, { ecmaVersion: 'latest' }); }
+</script>
+```
+
+`rib build` and `rib dev` bundle any module that contains a bare import with
+**esbuild**: `node_modules` is resolved, `ribbath` runtime + router are mapped to their
+real files, and the result is minified into a single ESM file. The Next.js-style
+`npm install` → `import` flow works without a browser import map.
+
 ## Known limits
 
 - No true hydration: the client rebuilds the SSR HTML in the same frame.
