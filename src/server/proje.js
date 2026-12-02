@@ -64,11 +64,12 @@ export function scanPages(root) {
   const dir = path.join(root, 'sayfalar');
   const files = walkFiles(dir, (p) => p.endsWith('.rib'), [], false).map((p) => posix(path.relative(dir, p)));
   const pages = [];
-  let layout = null, notFound = null;
+  let layout = null, notFound = null, hata = null;
   for (const f of files) {
     const rel = 'sayfalar/' + f;
     if (f === '_duzen.rib') { layout = rel; continue; }
     if (f === '404.rib') { notFound = rel; continue; }
+    if (f === 'hata.rib') { hata = rel; continue; }
     if (f.split('/').some((s) => s.startsWith('_'))) continue;
     const segs = f.replace(/\.rib$/, '').split('/');
     if (segs[segs.length - 1] === 'index') segs.pop();
@@ -100,14 +101,14 @@ export function scanPages(root) {
     }
     return 0;
   });
-  return { pages, layout, notFound };
+  return { pages, layout, notFound, hata };
 }
 
 /** İstemci için rota modülü (routes.js) üretir. url(rel) -> tarayıcı modül adresi */
-export function routesModule({ pages, layout, notFound }, url) {
+export function routesModule({ pages, layout, notFound, hata }, url) {
   const imp = (rel) => `() => import(${JSON.stringify(url(rel))})`;
   const list = pages.map((p) => `  { re: /${p.re.replace(/\//g, '\\/')}/, k: ${JSON.stringify(p.keys)}, v: ${p.sunucu ? 1 : 0}, l: ${imp(p.rel)} }`);
-  return `export default {\n sayfalar: [\n${list.join(',\n')}\n ],\n duzen: ${layout ? imp(layout) : 'null'},\n bulunamadi: ${notFound ? imp(notFound) : 'null'}\n};\n`;
+  return `export default {\n sayfalar: [\n${list.join(',\n')}\n ],\n duzen: ${layout ? imp(layout) : 'null'},\n bulunamadi: ${notFound ? imp(notFound) : 'null'},\n hata: ${hata ? imp(hata) : 'null'}\n};\n`;
 }
 
 export function matchPage(pages, pathname) {

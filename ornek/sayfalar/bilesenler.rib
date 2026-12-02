@@ -3,28 +3,30 @@
   import Bolum from '../bilesenler/Bolum.rib';
   import Ikon from '../bilesenler/Ikon.rib';
 
-  baslik('Bileşenler · darkrib');
+  baslik('Components · darkrib');
 
-  // Sınıf adları tam yazılmalı: darkrib yalnızca dosyada geçen sınıflar için CSS üretir.
+  // Class names must be written literally: darkrib only generates CSS for classes it finds in source.
   const TINTLER = [
-    { ad: 'Mavi', sinif: 'tint-blue' },
-    { ad: 'Turuncu', sinif: 'tint-orange' },
-    { ad: 'Yeşil', sinif: 'tint-green' },
-    { ad: 'Pembe', sinif: 'tint-pink' },
-    { ad: 'Mor', sinif: 'tint-purple' },
+    { ad: 'Blue', sinif: 'tint-blue' },
+    { ad: 'Orange', sinif: 'tint-orange' },
+    { ad: 'Green', sinif: 'tint-green' },
+    { ad: 'Pink', sinif: 'tint-pink' },
+    { ad: 'Purple', sinif: 'tint-purple' },
   ];
   let tint = 'tint-blue';
 
   let ayarlar = { canli: true, ssr: true, onYukleme: true, kucult: false };
-  let boy = 'orta';
-  let etiketler = ['hızlı'];
+  let boy = 'medium';
+  let etiketler = ['fast'];
   let ses = 60;
   let arama = '';
   let uyari = false;
   let sayfa = false;
   let silindi = false;
+  let ad = '';
+  let not = '';
 
-  const SINIFLAR = ['ios-nav', 'ios-tabbar', 'ios-list', 'ios-cell', 'ios-btn', 'ios-switch', 'ios-segmented', 'ios-search', 'ios-input', 'ios-slider', 'ios-progress', 'ios-spinner', 'ios-sheet', 'ios-alert', 'ios-badge', 'ios-card', 'material-chrome', 'text-large-title', 'pt-safe', 'rounded-ios'];
+  const SINIFLAR = ['ios-nav', 'ios-tabbar', 'ios-list', 'ios-cell', 'ios-btn', 'ios-switch', 'ios-segmented', 'ios-search', 'ios-input', 'ios-textarea', 'ios-slider', 'ios-progress', 'ios-spinner', 'ios-sheet', 'ios-alert', 'ios-badge', 'ios-card', 'ios-chevron', 'ios-cell-icon', 'ios-cell-detail', 'material-chrome', 'text-large-title', 'pt-safe', 'rounded-ios'];
   $: bulunan = SINIFLAR.filter((s) => s.includes(arama.trim().toLowerCase()));
 
   onMount(() => {
@@ -35,62 +37,93 @@
 </script>
 
 <div class={tint}>
-  <h1 class="ios-large-title pt-6 md:pt-12">Bileşenler</h1>
+  <h1 class="ios-large-title pt-6 md:pt-12">Components</h1>
   <p class="max-w-prose px-4 pb-5 text-callout text-label-2">
-    darkrib'in ios-* sınıfları. Vurgu rengini değiştirmek için tek bir sınıf yeter: tint-orange, tint-green...
+    darkrib's ios-* classes. One class is enough to change the accent: tint-orange, tint-green...
   </p>
-  <div class="ios-segmented mx-4 mb-9" role="group" aria-label="Vurgu rengi">
+  <div class="ios-segmented mx-4 mb-9" role="group" aria-label="Accent color">
     {#each TINTLER as t}
       <button class="ios-segment" aria-pressed={String(tint === t.sinif)} on:click={() => (tint = t.sinif)}>{t.ad}</button>
     {/each}
   </div>
 
-  <Bolum baslik="Düğmeler">
+  <Bolum baslik="Buttons">
     <div class="ios-cell flex-wrap gap-3 py-4">
-      <button class="ios-btn">Dolu</button>
-      <button class="ios-btn ios-btn-tinted">Renkli</button>
-      <button class="ios-btn ios-btn-gray">Gri</button>
-      <button class="ios-btn ios-btn-plain">Düz</button>
-      <button class="ios-btn" disabled>Kapalı</button>
+      <button class="ios-btn">Filled</button>
+      <button class="ios-btn ios-btn-tinted">Tinted</button>
+      <button class="ios-btn ios-btn-gray">Gray</button>
+      <button class="ios-btn ios-btn-plain">Plain</button>
+      <button class="ios-btn ios-btn-glass">Glass</button>
+      <button class="ios-btn" disabled>Disabled</button>
+    </div>
+    <div class="ios-cell flex-wrap gap-3 py-4">
+      <button class="ios-btn ios-btn-sm">Small</button>
+      <button class="ios-btn ios-btn-sm ios-btn-tinted">Small tinted</button>
+      <button class="ios-btn ios-btn-sm ios-btn-destructive">Destructive</button>
     </div>
     <div class="ios-cell py-4">
-      <button class="ios-btn ios-btn-lg ios-btn-block">Tam genişlik</button>
+      <button class="ios-btn ios-btn-lg ios-btn-block">Full width</button>
     </div>
   </Bolum>
 
-  <Bolum baslik="Anahtarlar" alt="Her satır bind:checked ile bir değişkene bağlı.">
+  <Bolum baslik="Badges & status">
+    <div class="ios-cell flex-wrap gap-3 py-4">
+      <span class="ios-badge">1</span>
+      <span class="ios-badge">9</span>
+      <span class="ios-badge">24</span>
+      <span class="inline-flex items-center gap-2 rounded-full bg-green/15 px-3 py-1 text-footnote font-semibold text-green">Stable</span>
+      <span class="inline-flex items-center gap-2 rounded-full bg-orange/15 px-3 py-1 text-footnote font-semibold text-orange">Beta</span>
+      <span class="inline-flex items-center gap-2 rounded-full bg-red/15 px-3 py-1 text-footnote font-semibold text-red">Offline</span>
+    </div>
+  </Bolum>
+
+  <Bolum baslik="Cards">
+    <div class="px-4 py-4">
+      <div class="ios-card">
+        <p class="text-footnote uppercase tracking-wide text-label-3">Surface</p>
+        <h3 class="mt-1 text-headline">Liquid glass card</h3>
+        <p class="mt-2 text-subheadline leading-relaxed text-label-2">Cards combine blur, subtle borders and depth. Use them for grouped content or feature highlights.</p>
+        <div class="mt-4 flex gap-2">
+          <button class="ios-btn ios-btn-sm ios-btn-tinted">Action</button>
+          <button class="ios-btn ios-btn-sm ios-btn-gray">Later</button>
+        </div>
+      </div>
+    </div>
+  </Bolum>
+
+  <Bolum baslik="Switches" alt="Each row is bound to a variable with bind:checked.">
     <label class="ios-cell">
       <span class="ios-cell-icon bg-orange"><Ikon ad="simsek" boyut={18} kalinlik={2} /></span>
-      <span class="ios-cell-title">Canlı yenileme</span>
+      <span class="ios-cell-title">Live reload</span>
       <input type="checkbox" class="ios-switch" bind:checked={ayarlar.canli} />
     </label>
     <label class="ios-cell">
       <span class="ios-cell-icon bg-blue"><Ikon ad="sunucu" boyut={18} kalinlik={2} /></span>
-      <span class="ios-cell-title">Sunucuda render</span>
+      <span class="ios-cell-title">Server rendering</span>
       <input type="checkbox" class="ios-switch" bind:checked={ayarlar.ssr} />
     </label>
     <label class="ios-cell">
       <span class="ios-cell-icon bg-green"><Ikon ad="yol" boyut={18} kalinlik={2} /></span>
-      <span class="ios-cell-title">Ön yükleme</span>
+      <span class="ios-cell-title">Prefetch</span>
       <input type="checkbox" class="ios-switch" bind:checked={ayarlar.onYukleme} />
     </label>
     <label class="ios-cell">
       <span class="ios-cell-icon bg-purple"><Ikon ad="paket" boyut={18} kalinlik={2} /></span>
-      <span class="ios-cell-title">Küçült</span>
+      <span class="ios-cell-title">Minify</span>
       <input type="checkbox" class="ios-switch" bind:checked={ayarlar.kucult} />
     </label>
   </Bolum>
 
-  <Bolum baslik="Grup" alt="bind:group: radio tek değer tutar, checkbox diziye ekler/çıkarır. Seçili: {boy} · {etiketler.join(', ') || 'yok'}">
+  <Bolum baslik="Groups" alt="bind:group: radio keeps one value, checkbox adds/removes from an array. Selected: {boy} · {etiketler.join(', ') || 'none'}">
     <div class="ios-cell flex-wrap gap-2 py-4">
-      {#each ['küçük', 'orta', 'büyük'] as b (b)}
+      {#each ['small', 'medium', 'large'] as b (b)}
         <label class="ios-btn ios-btn-gray">
           <input type="radio" name="boy" value={b} bind:group={boy} class="mr-2" />{b}
         </label>
       {/each}
     </div>
     <div class="ios-cell flex-wrap gap-2 py-4">
-      {#each ['hızlı', 'erişilebilir', 'hafif'] as e (e)}
+      {#each ['fast', 'accessible', 'lightweight'] as e (e)}
         <label class="ios-btn ios-btn-gray">
           <input type="checkbox" value={e} bind:group={etiketler} class="mr-2" />{e}
         </label>
@@ -98,10 +131,19 @@
     </div>
   </Bolum>
 
-  <Bolum baslik="Kaydırıcı">
+  <Bolum baslik="Form fields" alt="Inputs and textareas use ios-input / ios-textarea.">
+    <div class="ios-cell py-3">
+      <input class="ios-input" bind:value={ad} placeholder="Project name" aria-label="Project name" />
+    </div>
+    <div class="ios-cell py-3">
+      <textarea class="ios-textarea" bind:value={not} placeholder="Short note" aria-label="Short note" rows="3"></textarea>
+    </div>
+  </Bolum>
+
+  <Bolum baslik="Slider & progress">
     <div class="ios-cell gap-4">
       <span class="text-label-2"><Ikon ad="eksi" boyut={18} /></span>
-      <input type="range" min="0" max="100" class="ios-slider" bind:value={ses} style="--v: {ses}%" aria-label="Seviye" />
+      <input type="range" min="0" max="100" class="ios-slider" bind:value={ses} style="--v: {ses}%" aria-label="Level" />
       <span class="text-label-2"><Ikon ad="arti" boyut={18} /></span>
       <span class="w-9 text-right tabular-nums text-label-2">{ses}</span>
     </div>
@@ -110,33 +152,62 @@
     </div>
   </Bolum>
 
-  <Bolum baslik="Arama" alt="{bulunan.length} sınıf bulundu.">
+  <Bolum baslik="Feedback">
+    <div class="ios-cell">
+      <span class="ios-cell-icon bg-blue"><Ikon ad="saat" boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">Loading</span>
+      <span class="ios-spinner" role="status" aria-label="Loading"></span>
+    </div>
+    <div class="ios-cell">
+      <span class="ios-cell-title">Ready</span>
+      <span class="ios-cell-detail text-green">Online</span>
+      <span class="ios-cell-check"></span>
+    </div>
+  </Bolum>
+
+  <Bolum baslik="List patterns">
+    <div class="ios-cell">
+      <span class="ios-cell-title">Title</span>
+      <span class="ios-cell-detail">Detail</span>
+      <span class="ios-chevron"></span>
+    </div>
+    <div class="ios-cell">
+      <span class="ios-cell-icon bg-teal"><Ikon ad="belge" boyut={18} kalinlik={2} /></span>
+      <span class="ios-cell-title">
+        <span class="block">With icon</span>
+        <span class="ios-cell-subtitle">Subtitle text goes here</span>
+      </span>
+      <span class="ios-chevron"></span>
+    </div>
+  </Bolum>
+
+  <Bolum baslik="Search" alt="{bulunan.length} classes found.">
     <div class="ios-cell py-2">
-      <input type="search" class="ios-search" bind:value={arama} placeholder="Sınıf ara" aria-label="Sınıf ara" />
+      <input type="search" class="ios-search" bind:value={arama} placeholder="Search classes" aria-label="Search classes" />
     </div>
     {#each bulunan.slice(0, 6) as s (s)}
       <div class="ios-cell"><code class="ios-cell-title text-subheadline">{s}</code></div>
     {:else}
-      <div class="ios-cell text-label-2">"{arama}" ile eşleşen sınıf yok.</div>
+      <div class="ios-cell text-label-2">No class matches "{arama}".</div>
     {/each}
   </Bolum>
 
-  <Bolum baslik="Uyarı ve sayfa">
-    <button class="ios-cell text-tint" on:click={() => (sayfa = true)}>Alttan sayfa aç</button>
-    <button class="ios-cell text-red" on:click={() => (uyari = true)}>Önbelleği sil...</button>
+  <Bolum baslik="Alert & sheet">
+    <button class="ios-cell text-tint" on:click={() => (sayfa = true)}>Open sheet</button>
+    <button class="ios-cell text-red" on:click={() => (uyari = true)}>Clear cache...</button>
     {#if silindi}
-      <div class="ios-cell text-label-2"><span class="ios-cell-title">Önbellek silindi.</span><span class="ios-cell-check"></span></div>
+      <div class="ios-cell text-label-2"><span class="ios-cell-title">Cache cleared.</span><span class="ios-cell-check"></span></div>
     {/if}
   </Bolum>
 
   {#if uyari}
     <div class="ios-backdrop" on:click={() => (uyari = false)}></div>
     <div class="ios-alert" role="alertdialog" aria-modal="true" aria-labelledby="uyari-baslik">
-      <h2 id="uyari-baslik" class="ios-alert-title">Önbellek silinsin mi?</h2>
-      <p class="ios-alert-message">Derlenmiş sayfalar bir sonraki istekte yeniden oluşturulur.</p>
+      <h2 id="uyari-baslik" class="ios-alert-title">Clear cache?</h2>
+      <p class="ios-alert-message">Compiled pages will be rebuilt on the next request.</p>
       <div class="ios-alert-actions">
-        <button data-varsayilan on:click={() => (uyari = false)}>Vazgeç</button>
-        <button class="text-red" on:click={() => { silindi = true; uyari = false; }}>Sil</button>
+        <button data-varsayilan on:click={() => (uyari = false)}>Cancel</button>
+        <button class="text-red" on:click={() => { silindi = true; uyari = false; }}>Delete</button>
       </div>
     </div>
   {/if}
@@ -147,15 +218,14 @@
       <div class="ios-grabber"></div>
       <div class="flex items-center justify-between px-4 pb-4">
         <span class="w-16"></span>
-        <h2 id="sayfa-baslik" class="text-headline">Yeni proje</h2>
-        <button class="ios-btn ios-btn-plain w-16 justify-end px-0 font-semibold" on:click={() => (sayfa = false)}>Bitti</button>
+        <h2 id="sayfa-baslik" class="text-headline">New project</h2>
+        <button class="ios-btn ios-btn-plain w-16 justify-end px-0 font-semibold" on:click={() => (sayfa = false)}>Done</button>
       </div>
       <div class="ios-list">
-        <div class="ios-cell"><span class="ios-cell-title">Şablon</span><span class="ios-cell-detail">ornek</span><span class="ios-chevron"></span></div>
-        <div class="ios-cell"><span class="ios-cell-title">darkrib</span><span class="ios-cell-detail">Açık</span></div>
+        <div class="ios-cell"><span class="ios-cell-title">Template</span><span class="ios-cell-detail">ornek</span><span class="ios-chevron"></span></div>
+        <div class="ios-cell"><span class="ios-cell-title">darkrib</span><span class="ios-cell-detail">On</span></div>
       </div>
-      <p class="px-8 text-footnote text-label-2">Terminalde: rib yeni benim-sitem</p>
+      <p class="px-8 text-footnote text-label-2">In terminal: rib yeni my-site</p>
     </div>
   {/if}
 </div>
-

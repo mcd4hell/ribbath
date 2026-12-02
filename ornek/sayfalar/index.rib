@@ -5,7 +5,7 @@
   import Bolum from '../bilesenler/Bolum.rib';
   import Ikon from '../bilesenler/Ikon.rib';
 
-  baslik('Ribbath — derlenen web dili');
+  baslik('Ribbath — a compiled web language');
 
   let yeni = '';
   let sonDeger = 3;
@@ -20,27 +20,27 @@
   const sil = (id) => ($isler = $isler.filter((i) => i.id !== id));
 
   const saatAl = () => fetch('/api/saat').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
-  // Sunucuda istek atılmaz; sayfa "yükleniyor" durumuyla gelir.
+  // No request on the server; the page ships with a loading state.
   let saat = tarayici ? saatAl() : new Promise(() => {});
 
   const OZELLIKLER = [
     {
       ikon: 'simsek',
       renk: 'bg-indigo',
-      baslik: 'Derleme zamanı tepkisellik',
-      metin: 'Derleyici hangi ifadenin hangi değişkene bağlı olduğunu bilir. Değişken bir bit çevirir; yalnızca bağımlı düğüm çalışır.',
+      baslik: 'Compile-time reactivity',
+      metin: 'The compiler knows which expression depends on which variable. A state change flips a bit; only the dependent node runs.',
     },
     {
       ikon: 'izgara',
       renk: 'bg-blue',
-      baslik: 'Sanal DOM yok',
-      metin: 'Her güncellemede ağaç kurup karşılaştırmak yok. Derlenmiş bileşen doğrudan DOM komutu üretir.',
+      baslik: 'No virtual DOM',
+      metin: 'No tree diffing on every update. The compiled component emits direct DOM instructions.',
     },
     {
       ikon: 'paket',
       renk: 'bg-teal',
-      baslik: 'Rust çekirdek',
-      metin: 'Şablon ayrıştırıcı ve CSS kapsamlayıcı Rust ile yazıldı; her çalıştırmada JS sürümüyle bayt bayt karşılaştırılır.',
+      baslik: 'Rust core',
+      metin: 'The template parser and CSS scoper are written in Rust and checked byte-for-byte against the JavaScript implementation on every run.',
     },
   ];
 </script>
@@ -52,39 +52,39 @@
   >
     <span class="inline-flex items-center gap-2 rounded-full bg-white/8 px-3 py-1.5 text-footnote text-label-2 ring-1 ring-white/10">
       <span class="size-1.5 rounded-full bg-green"></span>
-      Derlenen dil · sanal DOM yok
+      Compiled language · no virtual DOM
     </span>
 
     <h1 class="mt-5 max-w-[20ch] bg-gradient-to-b from-white via-white to-blue/60 bg-clip-text text-[2.6rem] font-bold leading-[1.02] tracking-[-0.035em] text-transparent md:text-[4rem]">
-      Derlenen bir dil.<br />Sanal DOM yok.
+      A compiled language.<br />No virtual DOM.
     </h1>
 
     <p class="mt-5 max-w-prose text-callout leading-relaxed text-label-2">
-      <code class="text-label">.rib</code> dosyaları doğrudan DOM komutlarına derlenir. Svelte'in derleyici
-      yaklaşımı, Next.js'in dosya tabanlı yönlendirmesi ve sunucu tarafı render ile. Yanında
-      <strong class="text-label">darkrib</strong>: OLED koyu, iOS 26 sıvı cam estetiğinde utility CSS.
+      <code class="text-label">.rib</code> files compile to direct DOM instructions. Svelte-style compilation,
+      Next.js-style file routing and server-side rendering. Alongside it comes
+      <strong class="text-label">darkrib</strong>: an OLED-dark, iOS 26 liquid-glass utility CSS framework.
     </p>
 
     <div class="mt-8 flex flex-wrap items-center gap-3">
       <a href="/pano" class="ios-btn ios-btn-tinted liquid" data-lg-depth="12" data-lg-strength="70" data-lg-cab="3">
-        Panoyu aç <Ikon ad="ok" boyut={16} kalinlik={2.4} />
+        Open board <Ikon ad="ok" boyut={16} kalinlik={2.4} />
       </a>
-      <a href="/ui" class="ios-btn ios-btn-glass">UI kit</a>
-      <a href="/hakkinda" class="ios-btn ios-btn-plain">Nasıl çalışır?</a>
+      <a href="/bilesenler" class="ios-btn ios-btn-glass">Components</a>
+      <a href="/hakkinda" class="ios-btn ios-btn-plain">How it works</a>
     </div>
 
     <dl class="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6">
       <div>
-        <dt class="text-footnote text-label-3">çalışma zamanı</dt>
-        <dd class="mt-1 text-title-2 font-semibold tabular-nums">6.7 KB</dd>
+        <dt class="text-footnote text-label-3">runtime</dt>
+        <dd class="mt-1 text-title-2 font-semibold tabular-nums">8.3 KB</dd>
       </div>
       <div>
-        <dt class="text-footnote text-label-3">sanal DOM</dt>
+        <dt class="text-footnote text-label-3">virtual DOM</dt>
         <dd class="mt-1 text-title-2 font-semibold tabular-nums">0</dd>
       </div>
       <div>
-        <dt class="text-footnote text-label-3">Rust paritesi</dt>
-        <dd class="mt-1 text-title-2 font-semibold tabular-nums">74</dd>
+        <dt class="text-footnote text-label-3">Rust parity</dt>
+        <dd class="mt-1 text-title-2 font-semibold tabular-nums">96</dd>
       </div>
     </dl>
   </section>
@@ -100,51 +100,51 @@
   </section>
 
   <div class="mt-12 flex items-baseline justify-between">
-    <h2 class="text-title-2 font-semibold">Canlı demo</h2>
-    <span class="text-footnote text-label-3">aynı sayfada, gerçek DOM</span>
+    <h2 class="text-title-2 font-semibold">Live demo</h2>
+    <span class="text-footnote text-label-3">real DOM, same page</span>
   </div>
 
   <div class="mt-4">
-    <Bolum baslik="Sayaç" alt="Sayaç her değiştiğinde üst bileşene olay gönderir. Son gelen değer: {sonDeger}.">
+    <Bolum baslik="Counter" alt="The counter emits an event to the parent on every change. Last value: {sonDeger}.">
       <div class="ios-cell">
-        <span class="ios-cell-title">Değer</span>
+        <span class="ios-cell-title">Value</span>
         <Sayac baslangic={3} on:degisti={(e) => (sonDeger = e.detay)} />
       </div>
     </Bolum>
 
-    <Bolum baslik="Yapılacaklar · {$kalan} kaldı" alt="Liste anahtarlı: öğe eklenip silinince diğer satırların DOM düğümleri yeniden oluşturulmaz. Kalan sayısı bir store'dan gelir ve sekme çubuğunda da görünür.">
+    <Bolum baslik="Todo · {$kalan} left" alt="Keyed list: when items are added or removed, other rows keep their DOM nodes. The remaining count comes from a store and also appears in the tab bar.">
       {#each $isler as is (is.id)}
         <div class="ios-cell py-0 pl-2">
-          <button class="grid size-11 shrink-0 place-items-center" aria-label={is.bitti ? `Tamamlanmadı olarak işaretle: ${is.metin}` : `Tamamla: ${is.metin}`} on:click={() => degistir(is.id)}>
+          <button class="grid size-11 shrink-0 place-items-center" aria-label={is.bitti ? `Mark incomplete: ${is.metin}` : `Complete: ${is.metin}`} on:click={() => degistir(is.id)}>
             <span class="grid size-[22px] place-items-center rounded-full border-2 transition-colors {is.bitti ? 'border-tint bg-tint text-black' : 'border-label-3'}">
               {#if is.bitti}<Ikon ad="tik" boyut={14} kalinlik={3} />{/if}
             </span>
           </button>
           <span class="ios-cell-title py-[11px] transition-colors" class:text-label-3={is.bitti} class:line-through={is.bitti}>{is.metin}</span>
-          <button class="grid size-11 shrink-0 place-items-center text-red transition-opacity active:opacity-50" aria-label="Sil: {is.metin}" on:click={() => sil(is.id)}><Ikon ad="cop" boyut={20} /></button>
+          <button class="grid size-11 shrink-0 place-items-center text-red transition-opacity active:opacity-50" aria-label="Delete: {is.metin}" on:click={() => sil(is.id)}><Ikon ad="cop" boyut={20} /></button>
         </div>
       {:else}
-        <div class="ios-cell text-label-2">Liste boş. Aşağıya yeni bir iş yaz.</div>
+        <div class="ios-cell text-label-2">The list is empty. Add a new task below.</div>
       {/each}
       <form class="ios-cell py-1.5" on:submit|preventDefault={ekle}>
-        <input class="ios-input" bind:value={yeni} placeholder="Yeni iş" aria-label="Yeni iş" />
-        <button class="ios-btn ios-btn-sm" disabled={!yeni.trim()}>Ekle</button>
+        <input class="ios-input" bind:value={yeni} placeholder="New task" aria-label="New task" />
+        <button class="ios-btn ios-btn-sm" disabled={!yeni.trim()}>Add</button>
       </form>
     </Bolum>
 
-    <Bolum baslik="Sunucu" alt="api/saat.js dosyası /api/saat adresinde çalışır. Await bloğu yanıt gelene kadar dönen göstergeyi gösterir.">
+    <Bolum baslik="Server" alt="api/saat.js runs at /api/saat. The await block shows a spinner until the response arrives.">
       <div class="ios-cell">
         <span class="ios-cell-icon bg-indigo"><Ikon ad="saat" boyut={18} kalinlik={2} /></span>
-        <span class="ios-cell-title">Sunucu saati</span>
+        <span class="ios-cell-title">Server time</span>
         {#await saat}
-          <span class="ios-spinner" role="status" aria-label="Yükleniyor"></span>
+          <span class="ios-spinner" role="status" aria-label="Loading"></span>
         {:then s}
           <span class="ios-cell-detail tabular-nums">{s.saat}</span>
         {:catch}
-          <span class="ios-cell-detail text-red">Bağlanamadı</span>
+          <span class="ios-cell-detail text-red">Couldn't connect</span>
         {/await}
       </div>
-      <button class="ios-cell text-tint" on:click={() => (saat = saatAl())}>Yeniden sor</button>
+      <button class="ios-cell text-tint" on:click={() => (saat = saatAl())}>Ask again</button>
     </Bolum>
   </div>
 </div>

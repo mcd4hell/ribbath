@@ -10,13 +10,13 @@
   onMount(() => { hesapDur = !!kimlik || !!yukle(); });
 
   const sekmeler = [
-    { yol: '/', ad: 'Ana sayfa', ikon: 'ev' },
-    { yol: '/pano', ad: 'Pano', ikon: 'cizgiler' },
+    { yol: '/', ad: 'Home', ikon: 'ev' },
+    { yol: '/pano', ad: 'Board', ikon: 'cizgiler' },
     { yol: '/blog', ad: 'Blog', ikon: 'belge' },
-    { yol: '/bilesenler', ad: 'Bileşenler', ikon: 'izgara' },
+    { yol: '/bilesenler', ad: 'Components', ikon: 'izgara' },
     { yol: '/ui', ad: 'UI kit', ikon: 'paket' },
-    { yol: '/hakkinda', ad: 'Hakkında', ikon: 'bilgi' },
-    { yol: '/giris', ad: 'Hesap', ikon: 'kullanici' },
+    { yol: '/hakkinda', ad: 'About', ikon: 'bilgi' },
+    { yol: '/giris', ad: 'Account', ikon: 'kullanici' },
   ];
   const aktif = (yol, k) => (k ? (yol === '/' ? k.pathname === '/' : k.pathname.startsWith(yol)) : false);
 </script>
@@ -49,14 +49,14 @@
   <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6">
     <span>Ribbath · MIT lisansı</span>
     <nav class="flex gap-5">
-      <a href="/hakkinda" class="transition-colors hover:text-label">Hakkında</a>
-      <a href="/bilesenler" class="transition-colors hover:text-label">Bileşenler</a>
+      <a href="/hakkinda" class="transition-colors hover:text-label">About</a>
+      <a href="/bilesenler" class="transition-colors hover:text-label">Components</a>
       <a href="https://github.com/mcd4hell/ribbath" class="transition-colors hover:text-label">GitHub</a>
     </nav>
   </div>
 </footer>
 
-<nav class="ios-tabbar liquid md:hidden" aria-label="Sekmeler" data-lg-depth="14" data-lg-strength="80" data-lg-cab="2">
+<nav class="ios-tabbar liquid md:hidden" aria-label="Tabs" data-lg-depth="14" data-lg-strength="80" data-lg-cab="2">
   {#each sekmeler as s (s.yol)}
     <a href={s.yol} class="ios-tab relative" aria-current={aktif(s.yol, $konum) ? 'page' : null}>
       <Ikon ad={s.ikon} boyut={26} kalinlik={1.6} />

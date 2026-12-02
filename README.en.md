@@ -1,9 +1,9 @@
-# Ribbath
+﻿# Ribbath
 
-**A compiled web language and framework with no virtual DOM.**
-Components in `.rib` files compile to direct DOM instructions. Every state variable owns a
-bit, so an update touches only the nodes that depend on it — no diffing, no runtime
-component tree, no JSX.
+**A compiled web language and framework with no virtual DOM.**  
+Components in `.rib` files compile to direct DOM instructions. Every state variable owns a bit, so an update touches only the nodes that depend on it — no diffing, no runtime component tree, no JSX.
+
+It ships with **darkrib**, an OLED-dark, iOS-style utility CSS framework that uses familiar class names.
 
 ```
 npm install
@@ -14,14 +14,11 @@ npm run dev      # http://localhost:3000 (the ornek/ project)
 
 ## Why it is fast
 
-- **Compile-time reactivity.** The compiler knows which expressions read which variables.
-  A variable change flips a bit; only the dependent nodes run.
+- **Compile-time reactivity.** The compiler knows which expressions read which variables. A variable change flips a bit; only the dependent nodes run.
 - **No virtual DOM.** There is no tree to build and diff on every update.
-- **Small runtime.** ~5 KB gzipped for the whole runtime plus router.
+- **Small runtime.** ~8.3 KB gzipped for the whole runtime plus router.
 - **Keyed lists.** Reordering moves existing DOM nodes instead of recreating them.
-- **Native core.** The template parser and CSS scoper also exist as a Rust crate
-  (`rust/rib-core`) with byte-identical output, verified against the JavaScript
-  implementation on every run.
+- **Native core.** The template parser and CSS scoper also exist as a Rust crate (`rust/rib-core`) with byte-identical output, verified against the JavaScript implementation on every run.
 
 ## Commands
 
@@ -60,8 +57,7 @@ api/             server endpoints: api/saat.js → /api/saat
 | `transition:ad={p}`, `in:ad`, `out:ad` | enter/leave transitions: `fade`, `slide`, `fly`, `scale`, `blur`, or your own `fn(el, p)` |
 | `animate:flip` | FLIP animation when a keyed `{#each}` reorders |
 
-**Reactivity rule:** an update is triggered by an assignment. `liste.push(x)` does not
-refresh the screen; `liste = [...liste, x]` does.
+**Reactivity rule:** an update is triggered by an assignment. `liste.push(x)` does not refresh the screen; `liste = [...liste, x]` does.
 
 ## Components
 
@@ -77,6 +73,8 @@ The example ships a small, dependency-free component set written in `.rib`:
 | `Badge` | inline label |
 | `Skeleton` | pulsing placeholder |
 | `EmptyState` | centered placeholder with an action slot |
+
+The example `/bilesenler` page also demonstrates the `darkrib` ios-* primitives in English: buttons, badges, cards, switches, radio/checkbox groups, inputs, textarea, slider, progress, spinner, list patterns, search, alert and sheet.
 
 ```svelte
 <script>
@@ -98,8 +96,6 @@ Set `darkrib: true` in `rib.config.js` and Ribbath generates utility/component C
 `.liquid` applies a real iOS 26-style glass refraction: the runtime measures each element and generates an SVG displacement map (`feDisplacementMap` + chromatic aberration), applied through `backdrop-filter: url(...)`. It updates on resize via `ResizeObserver` and falls back to blur where `backdrop-filter: url()` is unsupported. A `.dr-aurora` ambient layer sits behind content so the glass has color to refract.
 
 Tunable via data attributes: `data-lg-depth`, `data-lg-strength`, `data-lg-cab`, `data-lg-blur`, `data-lg-saturate`, `data-lg-brightness`. The runtime also exports `liquid(node, options)`.
-
-Inspired by [nikdelvin/liquid-glass](https://github.com/nikdelvin/liquid-glass) (MIT).
 
 ## API
 
@@ -131,25 +127,18 @@ import { location, navigate } from 'ribbath/router';
 
 ## Rust core
 
-`rust/rib-core` is a native, memory-safe implementation of the template parser and the
-CSS scoper. It produces the **same AST and the same CSS** as the JavaScript
-implementation, checked on every run:
+`rust/rib-core` is a native, memory-safe implementation of the template parser and the CSS scoper. It produces the **same AST and the same CSS** as the JavaScript implementation, checked on every run:
 
 ```
-cd rust/rib-core && cargo test          # 9 parity tests
-node test/rust-cross-check.mjs          # 74 checks, 0 differences
+cd rust/rib-core && cargo test          # parity tests
+node test/rust-cross-check.mjs          # 96 checks, 0 differences
 ```
 
-It is a separate crate and CLI (`parse-template`, `split-source`, `scope-css`, `bench`),
-not yet linked into the JS build pipeline — see the honest performance note in
-[`rust/rib-core/README.md`](rust/rib-core/README.md).
+It is a separate crate and CLI (`parse-template`, `split-source`, `scope-css`, `bench`), not yet linked into the JS build pipeline — see the honest performance note in [`rust/rib-core/README.md`](rust/rib-core/README.md).
 
 ## Auth
 
-Full register + login in the example app (`ornek/lib/auth.js`, `/giris`, `/kayit`):
-validation (email format, password length, confirm), login (`{ ok, error }`), logout and
-session restore on mount (`yukle`). Registered credentials are kept in localStorage
-(demo hash).
+Full register + login in the example app (`ornek/lib/auth.js`, `/giris`, `/kayit`): validation (email format, password length, confirm), login (`{ ok, error }`), logout and session restore on mount (`yukle`). Registered credentials are kept in localStorage (demo hash).
 
 ## npm packages & bundler
 
@@ -162,19 +151,13 @@ Any npm package can be imported directly in a component script:
 </script>
 ```
 
-`rib build` and `rib dev` bundle any module that contains a bare import with
-**esbuild**: `node_modules` is resolved and the result is minified into a single ESM
-file, so the Next.js-style `npm install` → `import` flow works without a browser
-import map.
+`rib build` and `rib dev` bundle any module that contains a bare import with **esbuild**: `node_modules` is resolved and the result is minified into a single ESM file, so the Next.js-style `npm install` → `import` flow works without a browser import map.
 
-`ribbath` / `ribbath/*` / `/_rib/*` are deliberately left **external**: the runtime is
-never inlined into a bundled file, so the import map resolves one single instance.
-That keeps stores from being duplicated and the bundle small.
+`ribbath` / `ribbath/*` / `/_rib/*` are deliberately left **external**: the runtime is never inlined into a bundled file, so the import map resolves one single instance. That keeps stores from being duplicated and the bundle small.
 
 ## Environment variables
 
-`.env`, `.env.local`, `.env.<mode>` and `.env.<mode>.local` files are loaded (in that
-order, later files overriding earlier ones) by both `rib dev` and `rib build`:
+`.env`, `.env.local`, `.env.<mode>` and `.env.<mode>.local` files are loaded (in that order, later files overriding earlier ones) by both `rib dev` and `rib build`:
 
 ```bash
 # .env
@@ -190,16 +173,13 @@ SECRET_KEY=this-value-never-reaches-the-browser
 </script>
 ```
 
-- Only values prefixed with **`RIB_`** are inlined into the client; everything else stays
-  in the server's `process.env`.
+- Only values prefixed with **`RIB_`** are inlined into the client; everything else stays in the server's `process.env`.
 - `import.meta.env.MODE` / `DEV` / `PROD` are defined automatically.
 - Values are frozen at build time; editing `.env` makes the dev server rebuild.
 
 ## Dev error overlay
 
-In `rib dev`, a page that fails to compile or throws at runtime shows a Next.js-style
-error overlay: the message, the stack trace, and `Esc` to dismiss. It lives inside a
-Shadow DOM so page CSS cannot leak in, and it is not shipped in `rib build` / `rib start`.
+In `rib dev`, a page that fails to compile or throws at runtime shows a Next.js-style error overlay: the message, the stack trace, and `Esc` to dismiss. It lives inside a Shadow DOM so page CSS cannot leak in, and it is not shipped in `rib build` / `rib start`.
 
 ## Known limits
 

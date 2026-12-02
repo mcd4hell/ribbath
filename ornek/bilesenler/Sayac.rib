@@ -15,11 +15,11 @@
 </script>
 
 <div class="flex items-center gap-3">
-  <span class="text-subheadline tabular-nums text-label-2">kare {karesi}</span>
+  <span class="text-subheadline tabular-nums text-label-2">square {karesi}</span>
   <strong class="min-w-[2.5ch] text-right text-headline tabular-nums transition-colors" class:text-tint={sayi % 2 === 0}>{sayi}</strong>
   <div class="flex h-8 items-center overflow-hidden rounded-lg bg-fill-3">
-    <button class="grid h-8 w-12 place-items-center transition-colors active:bg-fill disabled:text-label-4" aria-label="Azalt" disabled={sayi <= min} on:click={() => (sayi -= adim)}><Ikon ad="eksi" boyut={18} kalinlik={2.2} /></button>
+    <button class="grid h-8 w-12 place-items-center transition-colors active:bg-fill disabled:text-label-4" aria-label="Decrease" disabled={sayi <= min} on:click={() => (sayi -= adim)}><Ikon ad="eksi" boyut={18} kalinlik={2.2} /></button>
     <span class="h-4 w-px bg-separator"></span>
-    <button class="grid h-8 w-12 place-items-center transition-colors active:bg-fill disabled:text-label-4" aria-label="Artır" disabled={sayi >= max} on:click={() => (sayi += adim)}><Ikon ad="arti" boyut={18} kalinlik={2.2} /></button>
+    <button class="grid h-8 w-12 place-items-center transition-colors active:bg-fill disabled:text-label-4" aria-label="Increase" disabled={sayi >= max} on:click={() => (sayi += adim)}><Ikon ad="arti" boyut={18} kalinlik={2.2} /></button>
   </div>
 </div>

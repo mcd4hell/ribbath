@@ -5,8 +5,8 @@ let sonId = 3;
 export const yeniId = () => sonId++;
 
 export const isler = yazilabilir([
-  { id: 1, metin: 'Ribbath öğren', bitti: true },
-  { id: 2, metin: 'darkrib ile ilk ekranı tasarla', bitti: false },
+  { id: 1, metin: 'Learn Ribbath', bitti: true },
+  { id: 2, metin: 'Design the first screen with darkrib', bitti: false },
 ]);
 
 export const kalan = turetilmis(isler, (liste) => liste.filter((i) => !i.bitti).length);

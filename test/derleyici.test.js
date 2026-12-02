@@ -111,7 +111,7 @@ await test('sayfalar sunucuda HTML olarak oluşturulur', async () => {
   const full = L.render({ $$slot: () => html }, css);
   ok(full.includes('<nav') && full.includes('Merhaba Ribbath'), full);
   const index = (await imp('sayfalar/index.rib')).default.render({}, css);
-  ok(index.includes('Ribbath öğren') && index.includes('1 kaldı'), 'store değeri SSR çıktısında yok: ' + index.slice(0, 400));
+  ok(index.includes('Learn Ribbath') && index.includes('1 left'), 'store değeri SSR çıktısında yok: ' + index.slice(0, 400));
   ok(index.includes('ios-spinner'), '{#await} bekleme dalı SSR çıktısında yok');
 });
 

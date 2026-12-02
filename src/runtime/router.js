@@ -6,7 +6,7 @@ import { yazilabilir } from './index.js';
 export const konum = yazilabilir(typeof location !== 'undefined' ? new URL(location.href) : null);
 
 let routes = [];
-let layoutLoader = null, notFoundLoader = null;
+let layoutLoader = null, notFoundLoader = null, hataLoader = null;
 let app, slot = null, layoutInst = null, page = null;
 let navId = 0;
 let devMode = false;
@@ -125,6 +125,42 @@ function showError(e, dev) {
   }
 }
 
+function kurYerlesim(Layout) {
+  if (slot) return;
+  // Sunucudan gelen HTML'i aynı karede istemci DOM'u ile değiştir (titreme yok).
+  app.textContent = '';
+  if (Layout) {
+    const s = { m: (t, a) => { slot = { t, a }; return { u() {}, d() {} }; }, i: null };
+    layoutInst = Layout({ target: app, props: { $$slot: s } });
+  }
+  if (!slot) slot = { t: app, a: null };
+}
+
+/** Üretimde `hata.rib` varsa onu, yoksa (veya geliştirmede) katmanı gösterir. */
+async function hataGoster(e) {
+  console.error(e);
+  if (devMode || !hataLoader) { showError(e, devMode); return; }
+  let H;
+  try { H = (await hataLoader()).default; } catch { showError(e, false); return; }
+  if (!H) { showError(e, false); return; }
+  try {
+    let Layout;
+    if (!slot && layoutLoader) { try { Layout = (await layoutLoader()).default; } catch {} }
+    kurYerlesim(Layout);
+    try { if (page) page.$destroy(); } catch {}
+    page = null;
+    page = H({
+      target: slot.t,
+      anchor: slot.a,
+      props: { hata: { mesaj: String((e && (e.message || e)) || 'Bilinmeyen hata'), yigin: String((e && e.stack) || '') } },
+    });
+    hataKaldir();
+    window.scrollTo(0, 0);
+  } catch (e2) {
+    showError(e2, devMode);
+  }
+}
+
 async function render(href, { initialData, scroll = true } = {}) {
   const id = ++navId;
   const u = new URL(href, location.href);
@@ -142,28 +178,25 @@ async function render(href, { initialData, scroll = true } = {}) {
     veri = data;
     Layout = lmod && lmod.default;
   } catch (e) {
-    if (id === navId) showError(e, devMode);
+    if (id === navId) await hataGoster(e);
     return;
   }
   if (id !== navId) return;
   konum.set(u);
   if (page) page.$destroy();
   page = null;
-  if (!slot) {
-    // Sunucudan gelen HTML'i aynı karede istemci DOM'u ile değiştir (titreme yok).
-    app.textContent = '';
-    if (Layout) {
-      const s = { m: (t, a) => { slot = { t, a }; return { u() {}, d() {} }; }, i: null };
-      layoutInst = Layout({ target: app, props: { $$slot: s } });
-    }
-    if (!slot) slot = { t: app, a: null };
-  }
+  kurYerlesim(Layout);
   const props = { params: hit ? hit.params : {}, url: u, veri };
-  if (Page) page = Page({ target: slot.t, anchor: slot.a, props });
-  else {
-    const t = document.createTextNode('404 · Sayfa bulunamadı');
-    slot.t.insertBefore(t, slot.a);
-    page = { $destroy: () => t.remove() };
+  try {
+    if (Page) page = Page({ target: slot.t, anchor: slot.a, props });
+    else {
+      const t = document.createTextNode('404 · Sayfa bulunamadı');
+      slot.t.insertBefore(t, slot.a);
+      page = { $destroy: () => t.remove() };
+    }
+  } catch (e) {
+    await hataGoster(e);
+    return;
   }
   if (scroll) {
     if (u.hash) document.getElementById(decodeURIComponent(u.hash.slice(1)))?.scrollIntoView();
@@ -197,10 +230,11 @@ function prefetch(e) {
   }
 }
 
-export async function start({ sayfalar, duzen, bulunamadi }, { dev = false } = {}) {
+export async function start({ sayfalar, duzen, bulunamadi, hata }, { dev = false } = {}) {
   routes = sayfalar;
   layoutLoader = duzen;
   notFoundLoader = bulunamadi;
+  hataLoader = hata || null;
   devMode = dev;
   app = document.getElementById('app');
 

@@ -57,21 +57,21 @@ const tik = async (sel, i = 0) => { await ev(`document.querySelectorAll(${JSON.s
 
 console.log('ana sayfa');
 await git('/');
-check('SSR + canlanma', (await txt('h1')).includes('Derlenen bir dil'));
+check('SSR + canlanma', (await txt('h1')).includes('A compiled language'));
 check('darkrib CSS yüklendi (OLED siyah)', await ev(`(() => { const bg = getComputedStyle(document.body).backgroundColor; const aurora = document.querySelector('.dr-aurora'); return (bg === 'rgba(0, 0, 0, 0)' || bg === 'rgb(0, 0, 0)') && !!aurora; })()`));
-await tik('[aria-label="Artır"]');
-check('sayaç: 3 → 4, kare 16', (await ev(`document.querySelector('.ios-list strong').textContent`)) === '4' && (await all('.ios-list span')).some((s) => s === 'kare 16'));
-check('bileşen olayı üst bileşene ulaştı', (await all('.ios-list-footer'))[0].includes('Son gelen değer: 4'));
-check('store: başlık ve sekme rozeti 1', (await all('.ios-list-header'))[1].includes('1 kaldı') && (await txt('.ios-badge')) === '1');
+await tik('[aria-label="Increase"]');
+check('sayaç: 3 → 4, square 16', (await ev(`document.querySelector('.ios-list strong').textContent`)) === '4' && (await all('.ios-list span')).some((s) => s === 'square 16'));
+check('bileşen olayı üst bileşene ulaştı', (await all('.ios-list-footer'))[0].includes('Last value: 4'));
+check('store: başlık ve sekme rozeti 1', (await all('.ios-list-header'))[1].includes('1 left') && (await txt('.ios-badge')) === '1');
 await ev(`window.__satir = [...document.querySelectorAll('.ios-cell-title')].find((e) => e.textContent.includes('darkrib')).closest('.ios-cell')`);
 await ev(`(() => { const i = document.querySelector('.ios-input'); i.value = 'Test işi'; i.dispatchEvent(new Event('input')); })()`);
 await sleep(40);
 await ev(`document.querySelector('form.ios-cell button').click()`);
 await sleep(80);
 check('iş eklendi, rozet 2', (await txt('.ios-badge')) === '2' && (await all('.ios-cell-title')).includes('Test işi'));
-await tik('[aria-label="Sil: Ribbath öğren"]');
-check('anahtarlı liste: silinen öğe gitti, diğer satırın DOM düğümü aynı kaldı', !(await all('.ios-cell-title')).includes('Ribbath öğren') && (await ev(`document.contains(window.__satir) && window.__satir.textContent.includes('darkrib')`)));
-await tik('[aria-label^="Tamamla: darkrib"]');
+await tik('[aria-label="Delete: Learn Ribbath"]');
+check('anahtarlı liste: silinen öğe gitti, diğer satırın DOM düğümü aynı kaldı', !(await all('.ios-cell-title')).includes('Learn Ribbath') && (await ev(`document.contains(window.__satir) && window.__satir.textContent.includes('darkrib')`)));
+await tik('[aria-label^="Complete: Design the first screen"]');
 check('tamamla → rozet 1, üstü çizili', (await txt('.ios-badge')) === '1' && (await ev(`window.__satir.querySelector('.ios-cell-title').classList.contains('line-through')`)));
 await sleep(500);
 check('{#await}: sunucu saati geldi', /\d\d:\d\d/.test((await ev(`[...document.querySelectorAll('.ios-cell-detail')].map(e=>e.textContent).join(' ')`)) || ''));
@@ -102,23 +102,23 @@ check('anahtar bind:checked', await ev(`document.querySelectorAll('.ios-switch')
 await ev(`(() => { const s = document.querySelector('.ios-search'); s.value = 'sheet'; s.dispatchEvent(new Event('input')); })()`);
 await sleep(60);
 check('arama filtresi', JSON.stringify(await all('code.ios-cell-title')) === '["ios-sheet"]');
-await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Alttan')).click()`);
+await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Open sheet')).click()`);
 await sleep(100);
-check('alttan sayfa açıldı', await ev(`!!document.querySelector('.ios-sheet')`));
+check('sheet açıldı', await ev(`!!document.querySelector('.ios-sheet')`));
 await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
 await sleep(80);
 check('Escape ile kapandı', await ev(`!document.querySelector('.ios-sheet')`));
-await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Önbelle')).click()`);
+await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Clear cache')).click()`);
 await sleep(80);
-await ev(`[...document.querySelectorAll('.ios-alert-actions button')].find((b) => b.textContent === 'Sil').click()`);
+await ev(`[...document.querySelectorAll('.ios-alert-actions button')].find((b) => b.textContent === 'Delete').click()`);
 await sleep(80);
-check('uyarı → Sil', (await ev(`!document.querySelector('.ios-alert')`)) && (await all('.ios-cell-title')).includes('Önbellek silindi.'));
-await ev(`[...document.querySelectorAll('input[type=radio]')].find((r) => r.value === 'büyük').click()`);
+check('uyarı → Delete', (await ev(`!document.querySelector('.ios-alert')`)) && (await all('.ios-cell-title')).includes('Cache cleared.'));
+await ev(`[...document.querySelectorAll('input[type=radio]')].find((r) => r.value === 'large').click()`);
 await sleep(150);
 check('bind:group (radio) tek değeri güncelledi', (await ev(`[...document.querySelectorAll('input[type=radio]')].map((r) => r.checked).join()`)) === 'false,false,true');
-await ev(`[...document.querySelectorAll('input[type=checkbox]')].find((r) => r.value === 'hafif').click()`);
+await ev(`[...document.querySelectorAll('input[type=checkbox]')].find((r) => r.value === 'lightweight').click()`);
 await sleep(150);
-check('bind:group (checkbox) diziye ekledi', await ev(`[...document.querySelectorAll('.ios-list-footer')].some((p) => p.textContent.includes('hafif'))`));
+check('bind:group (checkbox) diziye ekledi', await ev(`[...document.querySelectorAll('.ios-list-footer')].some((p) => p.textContent.includes('lightweight'))`));
 
 console.log('pano');
 await git('/pano');
@@ -158,7 +158,7 @@ check('ui: Escape ile kapandı', await ev(`!document.querySelector('.ios-sheet')
 
 console.log('diğer');
 await git('/olmayan-sayfa');
-check('404 sayfası', (await txt('h1')) === 'Bu sayfa yok');
+check('404 sayfası', (await txt('h1')) === "This page doesn't exist");
 const hatalar = logs.filter((l) => !l.includes('/olmayan-sayfa'));
 check('konsolda hata yok', hatalar.length === 0, hatalar.join('\n'));
 
