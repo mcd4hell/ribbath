@@ -195,6 +195,12 @@ SECRET_KEY=this-value-never-reaches-the-browser
 - `import.meta.env.MODE` / `DEV` / `PROD` are defined automatically.
 - Values are frozen at build time; editing `.env` makes the dev server rebuild.
 
+## Dev error overlay
+
+In `rib dev`, a page that fails to compile or throws at runtime shows a Next.js-style
+error overlay: the message, the stack trace, and `Esc` to dismiss. It lives inside a
+Shadow DOM so page CSS cannot leak in, and it is not shipped in `rib build` / `rib start`.
+
 ## Known limits
 
 - No true hydration: the client rebuilds the SSR HTML in the same frame.
@@ -207,6 +213,7 @@ SECRET_KEY=this-value-never-reaches-the-browser
 ```
 npm test                                  # compiler + darkrib
 node test/e2e.mjs http://localhost:3000   # browser test (Chrome/Edge)
+npm run test:overlay                      # dev error overlay (Chrome/Edge)
 node test/screenshots.mjs                 # regenerate docs/screens
 ```
 

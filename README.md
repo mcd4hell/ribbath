@@ -274,19 +274,29 @@ GIZLI_ANAHTAR=bu-deger-tarayiciya-gitmez
 - `import.meta.env.MODE` / `DEV` / `PROD` otomatik tanımlıdır.
 - Değerler derleme anında sabitlenir; `.env` değişince geliştirme sunucusu yeniden derler.
 
+## Geliştirme hata katmanı / Dev error overlay
+
+`rib gelistir` sırasında bir sayfa derlenemezse ya da bileşen çalışırken hata fırlatırsa,
+tarayıcıda **Next.js benzeri bir hata katmanı** açılır: mesaj, yığın izi, `Esc` ile kapatma.
+Katman Shadow DOM içinde çalışır, sayfanın CSS'iyle çakışmaz ve üretim derlemesinde
+(`rib derle` / `rib baslat`) hiç yüklenmez.
+
+*In `rib dev`, a page that fails to compile or throws at runtime shows a Next.js-style
+error overlay (message, stack trace, close with `Esc`). It lives in a Shadow DOM so page
+CSS cannot leak in, and it is not shipped in `rib build` / `rib start`.*
+
 ## Bilinen sınırlar / Known limits
 
 - İlk yüklemede istemci, sunucunun HTML'ini aynı karede yeniden oluşturuyor (titreme olmaz). Gerçek hidrasyon henüz yok.
   *No true hydration yet: the client re-renders the SSR HTML in the same frame.*
-- Paketleme yok, modüller `modulepreload` ile ayrı yükleniyor. `npm` paketleri istemcide henüz kullanılamıyor.
-  *No bundler yet: npm packages can't be used client-side.*
 - Geliştirmede değişiklik olunca sayfa tamamen yenileniyor (HMR yok). *Full reload in dev, no HMR.*
 
 ## Test
 
 ```
-npm test                         # derleyici + darkrib
+npm test                                  # derleyici + darkrib
 node test/e2e.mjs http://localhost:3000   # tarayıcı testi (Chrome/Edge gerekir)
+npm run test:overlay                      # dev hata katmanı (Chrome/Edge gerekir)
 ```
 
 ## Lisans / License

@@ -23,7 +23,8 @@
     "build": "node bin/rib.js derle ornek",
     "start": "node bin/rib.js baslat ornek",
     "test": "node test/derleyici.test.js && node darkrib/test/darkrib.test.js",
-    "test:e2e": "node test/e2e.mjs"
+    "test:e2e": "node test/e2e.mjs",
+    "test:overlay": "node test/dev-overlay.mjs"
   },
   "engines": {
     "node": ">=20"

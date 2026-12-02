@@ -337,7 +337,7 @@ ${styles}
 <body>
 <div id="app">${body}</div>
 ${veri !== undefined ? `<script id="__rib_veri" type="application/json">${safeJson({ veri })}</script>` : ''}
-<script type="module">import { start } from "/_rib/router.js"; import r from "/_rib/routes.js"; start(r);</script>
+<script type="module">import { start } from "/_rib/router.js"; import r from "/_rib/routes.js"; start(r, { dev: ${dev ? 'true' : 'false'} });</script>
 ${dev ? `<script>new EventSource("/_rib/olaylar").onmessage = () => location.reload();</script>` : ''}
 </body>
 </html>`;
