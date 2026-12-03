@@ -131,7 +131,7 @@ export function compileClient(root, rel, { build = false } = {}) {
   return compile(src, {
     filename: rel,
     generate: 'dom',
-    resolveImport: (s) => (s === 'ribbath' ? '/_rib/index.js' : s === 'ribbath/router' ? '/_rib/router.js' : build && s.endsWith('.rib') ? s + '.js' : s),
+    resolveImport: (s) => (s === 'ribbath' ? '/_rib/index.js' : s === 'ribbath/router' ? '/_rib/router.js' : s === 'ribbath/mat' ? '/_rib/mat.js' : build && s.endsWith('.rib') ? s + '.js' : s),
   }).js;
 }
 
@@ -251,6 +251,7 @@ export async function compileSsrAll(root, outDir, { env = null } = {}) {
         if (s === 'ribbath') return pathToFileURL(path.join(RUNTIME_DIR, 'index.js')).href;
         if (s === 'ribbath/ssr') return pathToFileURL(path.join(RUNTIME_DIR, 'ssr.js')).href;
         if (s === 'ribbath/router') return pathToFileURL(path.join(RUNTIME_DIR, 'ssr-router.js')).href;
+        if (s === 'ribbath/mat') return pathToFileURL(path.join(RUNTIME_DIR, 'mat.js')).href;
         if (s.endsWith('.rib')) return s + '.js';
         if (s.startsWith('.')) return pathToFileURL(path.resolve(srcDir, s)).href;
         return s;
@@ -325,7 +326,7 @@ export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script type="importmap">{"imports":{"ribbath":"/_rib/index.js","ribbath/router":"/_rib/router.js"}}</script>
+<script type="importmap">{"imports":{"ribbath":"/_rib/index.js","ribbath/router":"/_rib/router.js","ribbath/mat":"/_rib/mat.js"}}</script>
 <title>${escHtml(title)}</title>
 ${dark ? '<meta name="color-scheme" content="dark">\n<meta name="theme-color" content="#000000">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">' : ''}
 ${config.aciklama ? `<meta name="description" content="${escHtml(config.aciklama)}">` : ''}

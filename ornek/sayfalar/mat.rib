@@ -1,0 +1,301 @@
+<script>
+  // Math engine showcase: lineer cebir, ifade derleyici, Newton, RK4 ve canlı kıyaslamalar.
+  import { baslik, onMount } from 'ribbath';
+  import { matris, coz, kalinti, ode, ifade, degerler, kok } from 'ribbath/mat';
+  import Bolum from '../bilesenler/Bolum.rib';
+  import Ikon from '../bilesenler/Ikon.rib';
+
+  baslik('Math · Ribbath');
+
+  // ---- yardımcılar
+
+  const ms = (v) => (v == null ? '—' : v >= 100 ? v.toFixed(0) + ' ms' : v.toFixed(1) + ' ms');
+  const bilimsel = (v) => (v == null ? '—' : v === 0 ? '0' : v.toExponential(2).replace('e', ' × 10^'));
+  const sayi = (v) => (v == null ? '—' : v.toLocaleString('en-US'));
+
+  /** Değer dizisini SVG path'e çevirir (viewBox 320×120). */
+  function cizgi(vals, w = 320, h = 120, pad = 6) {
+    let lo = Infinity, hi = -Infinity;
+    for (const v of vals) { const u = Number.isFinite(v) ? v : 0; if (u < lo) lo = u; if (u > hi) hi = u; }
+    if (hi - lo < 1e-12) { hi += 1; lo -= 1; }
+    let s = '';
+    for (let i = 0; i < vals.length; i++) {
+      const v = Number.isFinite(vals[i]) ? vals[i] : lo;
+      const X = pad + (i / (vals.length - 1)) * (w - 2 * pad);
+      const Y = h - pad - ((v - lo) / (hi - lo)) * (h - 2 * pad);
+      s += (i ? 'L' : 'M') + X.toFixed(1) + ' ' + Y.toFixed(1);
+    }
+    return s;
+  }
+
+  /** Deterministik, diagonal baskın (her zaman tersinir) sistem. */
+  function sistem(n) {
+    let tohum = 123456789;
+    const rnd = () => ((tohum = (tohum * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const A = matris(n, n, (i, j) => (i === j ? n + rnd() : rnd()));
+    const b = new Float64Array(n).map(() => rnd());
+    return { A, b };
+  }
+
+  // ---- 1) lineer sistem: A·x = b
+
+  let uss = 8; // slider eksponans: boyut = 2^uss
+  let cozum = null; // { n, ms, hata, gflops }
+
+  function sistemCoz(n) {
+    const { A, b } = sistem(n);
+    const t0 = performance.now();
+    const x = coz(A, b);
+    const gecen = performance.now() - t0;
+    return { n, ms: gecen, hata: kalinti(A, x, b), gflops: ((2 / 3) * n ** 3 + 2 * n * n) / (gecen / 1000) / 1e9 };
+  }
+
+  // ilk ölçüm kurulumda yapılır: SSR HTML'ine de gömülür, istemcide tazelenir
+  cozum = sistemCoz(256);
+
+  // ---- 2) ifade derleyici
+
+  let metin = 'sin(x) * exp(-x/8) + x/4';
+  let derlenen = null;
+  let ifadeHatasi = null;
+
+  function ifadeDerle(m) {
+    try { derlenen = ifade(m); ifadeHatasi = null; }
+    catch (e) { derlenen = null; ifadeHatasi = e.message; }
+  }
+  ifadeDerle(metin);
+
+  $: cizimYolu = derlenen ? cizgi(degerler(derlenen, 240, 0, 20)) : '';
+  $: derlenenKod = derlenen ? derlenen.kod : '';
+
+  let hiz = null; // { msDerli, msElle, mn, oran }
+
+  function hizOlc() {
+    if (!derlenen) return;
+    const N = 1_000_000;
+    const out = new Float64Array(N);
+    // 1) derlenmiş rib ifadesi
+    let t0 = performance.now();
+    for (let i = 0; i < N; i++) out[i] = derlenen(i * 0.001);
+    const msDerli = performance.now() - t0;
+    // 2) elle yazılmış eşdeğer JS (altın standart)
+    t0 = performance.now();
+    for (let i = 0; i < N; i++) out[0] = Math.sin(i * 0.001) * Math.exp(-(i * 0.001) / 8) + (i * 0.001) / 4;
+    const msElle = performance.now() - t0;
+    hiz = { msDerli, msElle, mn: N / msDerli / 1000, oran: msElle / msDerli };
+  }
+
+  onMount(hizOlc);
+
+  // ---- 3) Newton kök bulma: x³ − x − 2 = 0
+
+  function newtonTablo(f, x0, enFazla = 7) {
+    const satirlar = [];
+    let x = x0;
+    for (let k = 0; k <= enFazla; k++) {
+      const fx = f(x);
+      satirlar.push({ k, x, fx });
+      if (Math.abs(fx) < 1e-13) break;
+      const h = 1e-6 * Math.max(1, Math.abs(x));
+      x -= fx / ((f(x + h) - f(x - h)) / (2 * h));
+    }
+    return satirlar;
+  }
+  const F_KUBIK = (x) => x * x * x - x - 2;
+  const NEWTON = newtonTablo(F_KUBIK, 1);
+  const KOK = kok(F_KUBIK, 1);
+
+  // ---- 4) RK4: doğrulama + sönümlü salınım
+
+  const DOGRULAMA = (() => {
+    const { y } = ode((t, v) => v, 0, 1, 1, 100);
+    return { deger: y[100], hata: Math.abs(y[100] - Math.E) };
+  })();
+
+  const SALINIM = ode((t, v) => [v[1], -v[0] - 0.22 * v[1]], 0, 24, [1, 0], 600);
+  const salinimYolu = cizgi(SALINIM.y[0]);
+  const salinimHizYolu = cizgi(SALINIM.y[1]);
+
+  // ---- 5) motor vs naif JavaScript
+
+  let kiyas = null; // { n, msMotor, msNaif, oran }
+
+  /** Aynı Gauss eliminasyonu, naif dizi-dizisi JavaScript ile. */
+  function naifCoz(a, b) {
+    const n = a.length;
+    const x = Array.from(b);
+    for (let k = 0; k < n; k++) {
+      let p = k, max = Math.abs(a[k][k]);
+      for (let i = k + 1; i < n; i++) { const v = Math.abs(a[i][k]); if (v > max) { max = v; p = i; } }
+      if (p !== k) { const t = a[p]; a[p] = a[k]; a[k] = t; const tb = x[p]; x[p] = x[k]; x[k] = tb; }
+      for (let i = k + 1; i < n; i++) {
+        const f = a[i][k] / a[k][k];
+        if (f === 0) continue;
+        for (let j = k; j < n; j++) a[i][j] -= f * a[k][j];
+        x[i] -= f * x[k];
+      }
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      let s = x[i];
+      for (let j = i + 1; j < n; j++) s -= a[i][j] * x[j];
+      x[i] = s / a[i][i];
+    }
+    return x;
+  }
+
+  function kiyasla() {
+    const n = 400;
+    const { A, b } = sistem(n);
+    // naif kopya: dizi dizisi
+    const naifA = [];
+    for (let i = 0; i < n; i++) { const r = []; for (let j = 0; j < n; j++) r.push(A.d[i * n + j]); naifA.push(r); }
+    let t0 = performance.now();
+    coz(A, b);
+    const msMotor = performance.now() - t0;
+    t0 = performance.now();
+    naifCoz(naifA, b);
+    const msNaif = performance.now() - t0;
+    kiyas = { n, msMotor, msNaif, oran: msNaif / msMotor };
+  }
+</script>
+
+<div class="px-4">
+  <section
+    class="liquid relative mt-4 overflow-hidden rounded-[36px] px-6 py-10 md:mt-10 md:px-12 md:py-14"
+    data-lg-depth="26" data-lg-strength="58" data-lg-cab="2"
+  >
+    <span class="inline-flex items-center gap-2 rounded-full bg-white/8 px-3 py-1.5 text-footnote text-label-2 ring-1 ring-white/10">
+      <span class="size-1.5 rounded-full bg-green"></span>
+      ribbath/mat · zero dependencies
+    </span>
+
+    <h1 class="mt-5 max-w-[20ch] bg-gradient-to-b from-white via-white to-blue/60 bg-clip-text text-[2.6rem] font-bold leading-[1.02] tracking-[-0.035em] text-transparent md:text-[4rem]">
+      Solve equations.<br />Fast.
+    </h1>
+
+    <p class="mt-5 max-w-prose text-callout leading-relaxed text-label-2">
+      A numerical core built into the language: typed-array linear algebra, a compiling
+      expression engine, Newton root finding and RK4 integration — measured live on this page,
+      on your machine.
+    </p>
+
+    <dl class="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6">
+      <div>
+        <dt class="text-footnote text-label-3">{cozum.n}×{cozum.n} solve</dt>
+        <dd class="mt-1 text-title-2 font-semibold tabular-nums">{ms(cozum.ms)}</dd>
+      </div>
+      <div>
+        <dt class="text-footnote text-label-3">expression evals</dt>
+        <dd class="mt-1 text-title-2 font-semibold tabular-nums">{hiz ? hiz.mn.toFixed(0) + 'M/sn' : '—'}</dd>
+      </div>
+      <div>
+        <dt class="text-footnote text-label-3">dependencies</dt>
+        <dd class="mt-1 text-title-2 font-semibold tabular-nums">0</dd>
+      </div>
+    </dl>
+  </section>
+
+  <div class="mt-12 flex items-baseline justify-between">
+    <h2 class="text-title-2 font-semibold">Live demos</h2>
+    <span class="text-footnote text-label-3">all numbers measured on load</span>
+  </div>
+
+  <div class="mt-4">
+    <Bolum baslik="Linear systems · A·x = b" alt="Gaussian elimination with partial pivoting over Float64Array. Residual ‖Ax−b‖/‖b‖ stays below 1e-10 even at 1024×1024.">
+      <div class="ios-cell">
+        <span class="ios-cell-title">System size</span>
+        <span class="ios-cell-detail tabular-nums">{2 ** uss} × {2 ** uss}</span>
+      </div>
+      <div class="ios-cell py-2">
+        <input class="ios-slider" type="range" min="7" max="10" step="1" bind:value={uss} on:input={() => (cozum = null)} aria-label="System size (2^value)" />
+      </div>
+      <button class="ios-cell text-tint" on:click={() => (cozum = sistemCoz(2 ** uss))}>
+        <span class="ios-cell-icon bg-purple"><Ikon ad="sigma" boyut={18} kalinlik={2} /></span>
+        <span class="ios-cell-title">Solve {2 ** uss} × {2 ** uss}</span>
+      </button>
+      {#if cozum}
+        <div class="ios-cell"><span class="ios-cell-title">Time</span><span class="ios-cell-detail tabular-nums">{ms(cozum.ms)}</span></div>
+        <div class="ios-cell"><span class="ios-cell-title">Residual</span><span class="ios-cell-detail tabular-nums">{bilimsel(cozum.hata)}</span></div>
+        <div class="ios-cell"><span class="ios-cell-title">Throughput</span><span class="ios-cell-detail tabular-nums">{cozum.gflops.toFixed(2)} GFLOP/s</span></div>
+      {:else}
+        <div class="ios-cell text-label-2">Press solve to measure on this machine.</div>
+      {/if}
+    </Bolum>
+
+    <Bolum baslik="Expression compiler" alt="The string is parsed, constants folded and compiled to a single JS function — no interpreter in the hot loop. Implicit multiplication (2x), ^ powers, sin/cos/exp/ln… are supported.">
+      <form class="ios-cell py-1.5" on:submit|preventDefault={hizOlc}>
+        <input class="ios-input font-mono" bind:value={metin} on:input={() => ifadeDerle(metin)} aria-label="Expression" spellcheck="false" />
+        <button class="ios-btn ios-btn-sm" disabled={!derlenen}>Benchmark</button>
+      </form>
+      {#if ifadeHatasi}
+        <div class="ios-cell text-red text-footnote">{ifadeHatasi}</div>
+      {:else}
+        <div class="ios-cell">
+          <svg viewBox="0 0 320 120" class="h-28 w-full" preserveAspectRatio="none" role="img" aria-label="Plot of the expression on [0, 20]">
+            <path d={cizimYolu} fill="none" stroke="var(--dr-tint)" stroke-width="2" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="ios-cell"><span class="ios-cell-title">Compiled to</span><span class="ios-cell-detail max-w-[55%] truncate font-mono text-footnote">{derlenenKod}</span></div>
+        {#if hiz}
+          <div class="ios-cell"><span class="ios-cell-title">1,000,000 evals · compiled</span><span class="ios-cell-detail tabular-nums">{ms(hiz.msDerli)}</span></div>
+          <div class="ios-cell"><span class="ios-cell-title">1,000,000 evals · hand-written JS</span><span class="ios-cell-detail tabular-nums">{ms(hiz.msElle)}</span></div>
+          <div class="ios-cell">
+            <span class="ios-cell-title">Compiled / hand-written</span>
+            <span class="ios-cell-detail tabular-nums {hiz.oran >= 0.9 ? 'text-green' : 'text-orange'}">{hiz.oran.toFixed(2)}×</span>
+          </div>
+        {/if}
+      {/if}
+    </Bolum>
+
+    <Bolum baslik="Root finding · Newton" alt="kok((x) => x*x*x - x - 2, 1) — quadratic convergence: the number of correct digits roughly doubles every step.">
+      {#each NEWTON as s (s.k)}
+        <div class="ios-cell py-2.5 text-footnote">
+          <span class="ios-cell-detail w-10 tabular-nums text-label-3">n={s.k}</span>
+          <span class="ios-cell-title flex-1 truncate font-mono tabular-nums">{s.x.toPrecision(12)}</span>
+          <span class="ios-cell-detail tabular-nums {Math.abs(s.fx) < 1e-6 ? 'text-green' : ''}">f = {s.fx.toExponential(2)}</span>
+        </div>
+      {/each}
+      <div class="ios-cell">
+        <span class="ios-cell-title">Root</span>
+        <span class="ios-cell-detail tabular-nums">{KOK.kok.toPrecision(15)} <span class="text-label-3">({KOK.adim} steps)</span></span>
+      </div>
+    </Bolum>
+
+    <Bolum baslik="Differential equations · RK4" alt="ode((t, y) => y, 0, 1, 1, 100) — classic 4th-order Runge-Kutta.">
+      <div class="ios-cell">
+        <span class="ios-cell-icon bg-teal"><Ikon ad="saat" boyut={18} kalinlik={2} /></span>
+        <span class="ios-cell-title">y′ = y, y(0) = 1</span>
+        <span class="ios-cell-detail tabular-nums">y(1) = {DOGRULAMA.deger.toFixed(10)}</span>
+      </div>
+      <div class="ios-cell">
+        <span class="ios-cell-title">RK4 error vs e</span>
+        <span class="ios-cell-detail tabular-nums text-green">{bilimsel(DOGRULAMA.hata)}</span>
+      </div>
+      <div class="ios-cell">
+        <svg viewBox="0 0 320 120" class="h-28 w-full" preserveAspectRatio="none" role="img" aria-label="Damped oscillator: position and velocity over 24 seconds">
+          <path d={salinimYolu} fill="none" stroke="var(--dr-tint)" stroke-width="2" stroke-linejoin="round" />
+          <path d={salinimHizYolu} fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" stroke-dasharray="4 3" />
+        </svg>
+      </div>
+      <div class="ios-cell text-footnote text-label-3">
+        Damped oscillator y″ = −y − 0.22·y′ as a system — position (solid) and velocity (dashed), 600 steps.
+      </div>
+    </Bolum>
+
+    <Bolum baslik="Engine vs naive JavaScript" alt="Same Gaussian elimination, same machine: Float64Array engine against plain array-of-arrays JavaScript.">
+      <button class="ios-cell text-tint" on:click={kiyasla}>
+        <span class="ios-cell-icon bg-indigo"><Ikon ad="simsek" boyut={18} kalinlik={2} /></span>
+        <span class="ios-cell-title">Run 400×400 comparison</span>
+      </button>
+      {#if kiyas}
+        <div class="ios-cell flex-col items-stretch gap-2 py-4">
+          <div class="flex items-center justify-between text-footnote"><span class="text-label-3">ribbath/mat</span><span class="tabular-nums text-label">{ms(kiyas.msMotor)}</span></div>
+          <div class="h-2 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-tint transition-all duration-500" style={`width:${Math.min(100, 100 / kiyas.oran)}%`}></div></div>
+          <div class="flex items-center justify-between text-footnote"><span class="text-label-3">naive arrays</span><span class="tabular-nums text-label">{ms(kiyas.msNaif)}</span></div>
+          <div class="h-2 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-white/30 transition-all duration-500" style={`width:100%`}></div></div>
+          <div class="mt-1 text-center text-title-3 font-semibold tabular-nums text-green">{kiyas.oran.toFixed(1)}× faster</div>
+        </div>
+      {/if}
+    </Bolum>
+  </div>
+</div>

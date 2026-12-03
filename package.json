@@ -16,13 +16,15 @@
     ".": "./src/runtime/index.js",
     "./router": "./src/runtime/router.js",
     "./ssr": "./src/runtime/ssr.js",
+    "./mat": "./src/runtime/mat.js",
     "./compiler": "./src/compiler/index.js"
   },
   "scripts": {
     "dev": "node bin/rib.js gelistir ornek",
     "build": "node bin/rib.js derle ornek",
     "start": "node bin/rib.js baslat ornek",
-    "test": "node test/derleyici.test.js && node darkrib/test/darkrib.test.js",
+    "test": "node test/derleyici.test.js && node test/mat.test.js && node darkrib/test/darkrib.test.js",
+    "test:mat": "node test/mat.test.js",
     "test:e2e": "node test/e2e.mjs",
     "test:overlay": "node test/dev-overlay.mjs"
   },

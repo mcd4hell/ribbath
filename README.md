@@ -3,7 +3,7 @@
 **A compiled web language and framework with no virtual DOM.**  
 Components in `.rib` files compile to direct DOM instructions. Every state variable owns a bit, so an update touches only the nodes that depend on it — no diffing, no runtime component tree, no JSX.
 
-It ships with **darkrib**, an OLED-dark, iOS-style utility CSS framework that uses familiar class names.
+It ships with **darkrib**, an OLED-dark, iOS-style utility CSS framework that uses familiar class names, and **ribbath/mat**, a dependency-free numerical core for linear systems, roots, ODEs and compiled math expressions.
 
 ```
 npm install
@@ -19,6 +19,7 @@ npm run dev      # http://localhost:3000 (the ornek/ project)
 - **Small runtime.** ~8.3 KB gzipped for the whole runtime plus router.
 - **Keyed lists.** Reordering moves existing DOM nodes instead of recreating them.
 - **Native core.** The template parser and CSS scoper also exist as a Rust crate (`rust/rib-core`) with byte-identical output, verified against the JavaScript implementation on every run.
+- **Built-in numerics.** `ribbath/mat` solves systems and integrates ODEs on typed arrays, and compiles math expressions to single JS functions — no interpreter in the hot loop.
 
 ## Commands
 
@@ -125,13 +126,64 @@ import { location, navigate } from 'ribbath/router';
 - `api/` files become endpoints; `fetch('/api/x')` works from components.
 - The client re-renders the SSR HTML in the same frame, so there is no flash.
 
+## Math engine
+
+`ribbath/mat` is a numerical core that ships with the language — zero dependencies, the same code in Node and the browser, built on `Float64Array`.
+
+```rib
+<script>
+  import { matris, coz, kok, ode, ifade, kalinti } from 'ribbath/mat';
+
+  // Linear systems: A·x = b (Gaussian elimination, partial pivoting)
+  const A = matris(3, 3, (i, j) => (i === j ? 2 : 1));
+  const x = coz(A, Float64Array.from([1, 2, 3]));
+
+  // Root finding (Newton, numeric derivative by default)
+  const r = kok((v) => v * v * v - v - 2, 1);      // → 1.5213797068…
+
+  // ODEs (classic 4th-order Runge–Kutta), scalar or system
+  const { y } = ode((t, v) => v, 0, 1, 1, 100);    // y(1) ≈ e
+
+  // Expression compiler: parsed, constant-folded, compiled to one JS function
+  const f = ifade('sin(x) * exp(-x/8) + x/4');     // 2x, ^, sin/cos/exp/ln… all work
+  f(2);
+</script>
+```
+
+| English | Turkish alias | |
+|---|---|---|
+| `matrix(n, m, fill)` | `matris` | row-major `Float64Array` matrix |
+| `fromArrays(rows)` | `matrisDan` | build from nested arrays |
+| `solve(A, b)` | `coz` | `A·x = b`, partial pivoting |
+| `lu(A)` / `luSolve(f, b)` | `lu` / `luCoz` | factor once, solve many right-hand sides |
+| `determinant(A)` / `inv(A)` | `determinant` / `ters` | via LU |
+| `mul`, `add`, `sub`, `scale`, `transpose`, `trace` | `carp`, `topla`, `cikar`, `skaler`, `transpoze`, `iz` | matrix operators |
+| `root(f, x0)` | `kok` | Newton's method |
+| `ode(f, t0, t1, y0, steps)` | `ode` | RK4, scalar or system |
+| `expression(src)` | `ifade` | compiling expression engine |
+| `sample(fn, n, a, b)` / `bench(fn, n)` | `degerler` / `olc` | evaluation & timing |
+| `residual(A, x, b)` / `norm(v)` / `dot(a,b)` | `kalinti` / `norm` / `nokta` | accuracy helpers |
+
+The expression parser accepts only a fixed grammar (numbers, `x t y n`, a whitelist of math functions, `+ - * / ^`, parentheses, implicit multiplication), so a string can never be executed as arbitrary code.
+
+Measured on this machine (`/mat` page and `test/mat.test.js`):
+
+| Workload | Time |
+|---|---|
+| 256×256 system solve | ~13 ms (residual 9×10⁻¹⁶) |
+| 512×512 system solve | ~70 ms |
+| 300×300 × 300×300 multiply | ~45 ms |
+| 1,000,000 compiled expression evals | ~40 ms |
+
+The compiler folds constants and emits a single JS expression, so the hot loop has no interpreter — the compiled function runs within a few percent of hand-written JavaScript. `/mat` measures all of this live in your browser.
+
 ## Rust core
 
 `rust/rib-core` is a native, memory-safe implementation of the template parser and the CSS scoper. It produces the **same AST and the same CSS** as the JavaScript implementation, checked on every run:
 
 ```
 cd rust/rib-core && cargo test          # parity tests
-node test/rust-cross-check.mjs          # 96 checks, 0 differences
+node test/rust-cross-check.mjs          # 98 checks, 0 differences
 ```
 
 It is a separate crate and CLI (`parse-template`, `split-source`, `scope-css`, `bench`), not yet linked into the JS build pipeline — see the honest performance note in [`rust/rib-core/README.md`](rust/rib-core/README.md).
@@ -191,9 +243,10 @@ In `rib dev`, a page that fails to compile or throws at runtime shows a Next.js-
 ## Tests
 
 ```
-npm test                                  # compiler + darkrib
+npm test                                  # compiler + math + darkrib
 node test/e2e.mjs http://localhost:3000   # browser test (Chrome/Edge)
 npm run test:overlay                      # dev error overlay (Chrome/Edge)
+npm run test:mat                          # math engine only
 node test/screenshots.mjs                 # regenerate docs/screens
 ```
 
@@ -202,6 +255,7 @@ node test/screenshots.mjs                 # regenerate docs/screens
 | | |
 |---|---|
 | ![Board](docs/screens/board-desktop.png) | ![Mobile](docs/screens/home-mobile.png) |
+| ![Math engine](docs/screens/mat-desktop.png) | ![Components](docs/screens/components-desktop.png) |
 
 Generated by `node test/screenshots.mjs` against the example project.
 

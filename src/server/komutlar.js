@@ -93,7 +93,7 @@ export async function gelistir(root, port = 3000) {
         req.on('close', () => clients.delete(res));
         return;
       }
-      if (p === '/_rib/index.js' || p === '/_rib/router.js') return serveFile(req, res, path.join(RUNTIME_DIR, p.slice(6)));
+      if (p === '/_rib/index.js' || p === '/_rib/router.js' || p === '/_rib/mat.js') return serveFile(req, res, path.join(RUNTIME_DIR, p.slice(6)));
       if (p === '/_rib/routes.js') return send(req, res, 200, routesModule(project, pageUrl), MIME['.js'], { 'cache-control': 'no-cache' });
       if (p === '/_rib/darkrib.css') {
         cssCache ??= await darkribCss(root, config);
@@ -246,6 +246,7 @@ export async function derle(root) {
 
   await yaz(path.join(dist, '_rib', 'index.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'index.js'), 'utf8'));
   await yaz(path.join(dist, '_rib', 'router.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'router.js'), 'utf8'));
+  await yaz(path.join(dist, '_rib', 'mat.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'mat.js'), 'utf8'));
   const project = scanPages(root);
   const pageUrl = (rel) => '/_rib/app/' + rel + '.js';
   fs.writeFileSync(path.join(dist, '_rib', 'routes.js'), await minifyJs(routesModule(project, pageUrl)));

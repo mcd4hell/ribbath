@@ -21,6 +21,7 @@ const SHOTS = [
   { file: 'ui-desktop.png', url: '/ui', w: 1280, h: 900 },
   { file: 'ui-mobile.png', url: '/ui', w: 390, h: 844 },
   { file: 'components-desktop.png', url: '/bilesenler', w: 1280, h: 900 },
+  { file: 'mat-desktop.png', url: '/mat', w: 1280, h: 1900 },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

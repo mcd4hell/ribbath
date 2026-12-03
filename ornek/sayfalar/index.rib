@@ -42,6 +42,12 @@
       baslik: 'Rust core',
       metin: 'The template parser and CSS scoper are written in Rust and checked byte-for-byte against the JavaScript implementation on every run.',
     },
+    {
+      ikon: 'sigma',
+      renk: 'bg-purple',
+      baslik: 'Equation engine',
+      metin: 'ribbath/mat solves linear systems, finds roots with Newton and integrates ODEs with RK4 — a typed-array numerical core with a compiling expression engine, zero dependencies.',
+    },
   ];
 </script>
 
@@ -69,6 +75,7 @@
       <a href="/pano" class="ios-btn ios-btn-tinted liquid" data-lg-depth="12" data-lg-strength="70" data-lg-cab="3">
         Open board <Ikon ad="ok" boyut={16} kalinlik={2.4} />
       </a>
+      <a href="/mat" class="ios-btn ios-btn-glass">Math engine</a>
       <a href="/bilesenler" class="ios-btn ios-btn-glass">Components</a>
       <a href="/hakkinda" class="ios-btn ios-btn-plain">How it works</a>
     </div>
@@ -84,7 +91,7 @@
       </div>
       <div>
         <dt class="text-footnote text-label-3">Rust parity</dt>
-        <dd class="mt-1 text-title-2 font-semibold tabular-nums">96</dd>
+        <dd class="mt-1 text-title-2 font-semibold tabular-nums">98</dd>
       </div>
     </dl>
   </section>

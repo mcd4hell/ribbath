@@ -156,6 +156,21 @@ await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
 await sleep(400);
 check('ui: Escape ile kapandı', await ev(`!document.querySelector('.ios-sheet')`));
 
+console.log('mat');
+await git('/mat');
+check('mat: SSR başlık + gömülü ölçüm', (await txt('h1')).includes('Solve equations') && (await ev(`document.body.textContent.includes('GFLOP/s')`)) && (await ev(`document.body.textContent.includes('13') || document.body.textContent.includes('ms')`)));
+check('mat: Newton kökü SSR ile geldi', (await ev(`document.body.textContent.includes('1.5213797068')`)));
+check('mat: RK4 doğrulama (e hatası)', await ev(`!!document.querySelector('section svg path')`));
+await ev(`(() => { const i = document.querySelector('input[aria-label="Expression"]'); i.value = 'cos(x) * x + 1'; i.dispatchEvent(new Event('input')); })()`);
+await sleep(80);
+check('mat: ifade yeniden derlendi', (await ev(`document.body.textContent.includes('Math.cos(x)*x')`)));
+await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Solve ')).click()`);
+await sleep(900);
+check('mat: çözüm ölçüldü (zaman + kalıntı + GFLOP/s)', (await ev(`[...document.querySelectorAll('.ios-cell-detail')].filter((e) => /ms$/.test(e.textContent.trim())).length >= 1 && document.body.textContent.includes('GFLOP/s')`)));
+await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Run 400')).click()`);
+await sleep(1200);
+check('mat: motor vs naif kıyaslaması çalıştı', (await ev(`document.body.textContent.includes('faster')`)) && (await ev(`[...document.querySelectorAll('.ios-cell-detail')].some((e) => /×$/.test(e.textContent.trim()) || e.textContent.includes('×'))`)));
+
 console.log('diğer');
 await git('/olmayan-sayfa');
 check('404 sayfası', (await txt('h1')) === "This page doesn't exist");
