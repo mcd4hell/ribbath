@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests · node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: compiler + math engine + darkrib
+        run: npm test
+      - name: production build
+        run: npm run build
+      - name: report sizes
+        run: |
+          node -e "
+          const fs=require('fs'),z=require('zlib');
+          const g=f=>z.gzipSync(fs.readFileSync(f)).length;
+          console.log('runtime+router gzip:', (g('ornek/dist/_rib/index.js')+g('ornek/dist/_rib/router.js'))+' B');
+          console.log('math engine gzip:', g('ornek/dist/_rib/mat.js')+' B');
+          "
+
+  rust:
+    name: rust core parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/rib-core
+      - name: cargo test
+        working-directory: rust/rib-core
+        run: cargo test --release
+      - run: npm ci
+      - name: JS ↔ Rust cross-check
+        run: node test/rust-cross-check.mjs rust/rib-core/target/release/rib-core
+
+  e2e:
+    name: browser e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: start production server
+        run: |
+          node bin/rib.js baslat ornek --port=3000 > /tmp/rib-server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/ > /dev/null; then echo "server up"; exit 0; fi
+            sleep 0.5
+          done
+          echo "server failed to start"; cat /tmp/rib-server.log; exit 1
+      - name: run e2e (Chrome)
+        env:
+          CHROME_YOLU: /usr/bin/google-chrome
+        run: node test/e2e.mjs http://localhost:3000
+      - name: server log on failure
+        if: failure()
+        run: cat /tmp/rib-server.log
+
+  overlay:
+    name: dev error overlay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:overlay
+
+  ci:
+    name: ci
+    if: always()
+    needs: [test, rust, e2e, overlay]
+    runs-on: ubuntu-latest
+    steps:
+      - name: require every job to pass
+        run: |
+          echo "test=${{ needs.test.result }} rust=${{ needs.rust.result }} e2e=${{ needs.e2e.result }} overlay=${{ needs.overlay.result }}"
+          test "${{ needs.test.result }}" = "success"
+          test "${{ needs.rust.result }}" = "success"
+          test "${{ needs.e2e.result }}" = "success"
+          test "${{ needs.overlay.result }}" = "success"
