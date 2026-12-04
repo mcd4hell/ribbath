@@ -152,11 +152,33 @@ impl Template {
         slot: Option<&str>,
         output: &mut String,
     ) {
+        self.render_tracked(data, components, base, slot, output);
+    }
+
+    /// Render the template and report whether any interactive island was emitted.
+    pub fn render_tracked(
+        &self,
+        data: &Value,
+        components: &Components,
+        base: &str,
+        slot: Option<&str>,
+        output: &mut String,
+    ) -> bool {
         let context = Context {
             root: data,
             local: None,
         };
-        render_ops(&self.ops, &context, components, base, slot, output);
+        let mut has_islands = false;
+        render_ops(
+            &self.ops,
+            &context,
+            components,
+            base,
+            slot,
+            output,
+            &mut has_islands,
+        );
+        has_islands
     }
 }
 
@@ -801,10 +823,15 @@ fn write_attribute(attr: &Attribute, context: &Context, base: &str, out: &mut St
         return;
     }
     out.push_str("=\"");
-    if !base.is_empty() && url.starts_with('/') && !url.starts_with("//") {
-        escape(base, out);
+    if attr.url {
+        let trimmed = url.trim();
+        if !base.is_empty() && trimmed.starts_with('/') && !trimmed.starts_with("//") {
+            escape(base, out);
+        }
+        escape(trimmed, out);
+    } else {
+        write_value(&value, out, true);
     }
-    write_value(&value, out, true);
     out.push('"');
 }
 
@@ -815,10 +842,15 @@ fn render_ops(
     base: &str,
     slot: Option<&str>,
     out: &mut String,
+    has_islands: &mut bool,
 ) {
     for op in ops {
         match op {
-            Op::Static(text) | Op::IslandMarker(text) => out.push_str(text),
+            Op::Static(text) => out.push_str(text),
+            Op::IslandMarker(text) => {
+                *has_islands = true;
+                out.push_str(text);
+            }
             Op::Expr(expr) => write_value(expr.value(ctx), out, true),
             Op::Attribute(attr) => write_attribute(attr, ctx, base, out),
             Op::If(branches, empty) => {
@@ -826,7 +858,7 @@ fn render_ops(
                     .iter()
                     .find(|(test, _)| truthy(test.value(ctx)))
                     .map_or(empty, |(_, branch)| branch);
-                render_ops(selected, ctx, components, base, slot, out);
+                render_ops(selected, ctx, components, base, slot, out, has_islands);
             }
             Op::Each {
                 list,
@@ -845,10 +877,10 @@ fn render_ops(
                                 index: index.as_deref().map(|name| (name, Value::from(i))),
                             }),
                         };
-                        render_ops(body, &scope, components, base, slot, out);
+                        render_ops(body, &scope, components, base, slot, out, has_islands);
                     }
                 } else {
-                    render_ops(empty, ctx, components, base, slot, out);
+                    render_ops(empty, ctx, components, base, slot, out, has_islands);
                 }
             }
             Op::Component {
@@ -869,16 +901,17 @@ fn render_ops(
                     None
                 } else {
                     let mut html = String::new();
-                    render_ops(children, ctx, components, base, slot, &mut html);
+                    render_ops(children, ctx, components, base, slot, &mut html, has_islands);
                     Some(html)
                 };
-                template.render(&props, components, base, content.as_deref(), out);
+                *has_islands |=
+                    template.render_tracked(&props, components, base, content.as_deref(), out);
             }
             Op::Slot(fallback) => {
                 if let Some(html) = slot {
                     out.push_str(html);
                 } else {
-                    render_ops(fallback, ctx, components, base, slot, out);
+                    render_ops(fallback, ctx, components, base, slot, out, has_islands);
                 }
             }
         }

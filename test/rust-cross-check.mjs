@@ -167,6 +167,7 @@ const CSS_SYN = [
   ['import', '@import url(x); p { y: z }', 'rib-x'],
   ['nested-paren', ':not(.a, .b) { x: 1 }', 'rib-x'],
   ['combinators', 'a > b + c ~ d { x: 1 }', 'rib-x'],
+  ['quoted-tokens', 'p::before { content: "/* } ; */"; } a[data-x="a:b,c"] { color: red }', 'rib-x'],
 ];
 for (const [ad, css, cls] of CSS_SYN) {
   const js = scopeCss(css, cls);

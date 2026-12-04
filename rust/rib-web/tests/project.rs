@@ -272,3 +272,60 @@ fn invalid_motion_timing_fails_project_check() {
     let error = Project::open(root.path(), "").err().unwrap();
     assert!(error.contains("invalid.rib") && error.contains("invalid literal for motion:duration"));
 }
+
+#[test]
+fn browser_runtime_not_injected_without_rendered_islands_and_404_receives_static_build() {
+    let root = fixture();
+    put(
+        root.path(),
+        "sayfalar/docs.rib",
+        r#"<p data-example=" data-rib-island=&quot;1&quot;">{sample}</p>{#if active}<div state:n={1}><span bind:text={n}></span></div>{/if}"#,
+    );
+    put(
+        root.path(),
+        "sayfalar/docs.json",
+        r#"{"sample":" data-rib-island=\"1\"","active":false}"#,
+    );
+    put(
+        root.path(),
+        "sayfalar/404.rib",
+        r#"<p>{#if static_build}static-404{:else}live-404{/if}</p>"#,
+    );
+    put(
+        root.path(),
+        "sayfalar/spaced.rib",
+        r#"<a href=" /posts">Posts</a>"#,
+    );
+
+    let project = Project::open(root.path(), "/rib").unwrap();
+    let (_, docs_html) = project.render("/docs", Map::new());
+    assert!(!docs_html.contains("/_rib/browser.js"));
+    let (status, live_404) = project.render("/missing", Map::new());
+    assert_eq!(status, 404);
+    assert!(live_404.contains("live-404"));
+    let (_, spaced_html) = project.render("/spaced", Map::new());
+    assert!(spaced_html.contains(r#"href="/rib/posts""#));
+
+    let output = root.path().join("dist");
+    project.build(&output).unwrap();
+    let static_404 = fs::read_to_string(output.join("404.html")).unwrap();
+    assert!(static_404.contains("static-404"));
+}
+
+#[tokio::test]
+async fn asset_etags_are_deterministic_across_project_loads() {
+    let root = fixture();
+    let one = app(Project::open(root.path(), "").unwrap());
+    let two = app(Project::open(root.path(), "").unwrap());
+    let fetch_tag = |router: axum::Router| async move {
+        router
+            .oneshot(Request::get("/site.css").body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .headers()[header::ETAG]
+            .to_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(fetch_tag(one).await, fetch_tag(two).await);
+}

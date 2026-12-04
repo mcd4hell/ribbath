@@ -73,6 +73,10 @@ fn scope_css_appends_class() {
     assert_eq!(scope_css("a:hover { color: red }", "rib-x"), "a.rib-x:hover{color: red}");
     assert_eq!(scope_css(":global(body) { margin: 0 }", "rib-x"), "body{margin: 0}");
     assert_eq!(scope_css("p { x: 1 }", "c"), "p.c{x: 1}");
+    assert_eq!(
+        scope_css("p::before { content: \"/* } ; */\"; } a[data-x=\"a:b,c\"] { color: red }", "rib-x"),
+        "p.rib-x::before{content: \"/* } ; */\";}a[data-x=\"a:b,c\"].rib-x{color: red}"
+    );
 }
 
 #[test]

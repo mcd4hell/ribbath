@@ -315,11 +315,12 @@ impl Project {
                 self.document(Some(&self.pages[index]), data, path, params, query),
             );
         }
-        let data = self
+        let mut data = self
             .not_found
             .as_ref()
             .map(|page| page.data.clone())
             .unwrap_or_default();
+        data.insert("static_build".into(), static_build.into());
         (
             404,
             self.document(self.not_found.as_ref(), data, path, Map::new(), query),
@@ -348,16 +349,17 @@ impl Project {
         );
         let context = Value::Object(data);
         let mut body = String::with_capacity(1024);
-        if let Some(page) = page {
+        let mut has_islands = if let Some(page) = page {
             page.template
-                .render(&context, &self.components, &self.base, None, &mut body);
+                .render_tracked(&context, &self.components, &self.base, None, &mut body)
         } else {
             body.push_str("<main><h1>Page not found</h1></main>");
-        }
+            false
+        };
         let mut document = String::with_capacity(body.len() + 512);
         document.push_str("<!doctype html>\n");
         if let Some(layout) = &self.layout {
-            layout.render(
+            has_islands |= layout.render_tracked(
                 &context,
                 &self.components,
                 &self.base,
@@ -367,7 +369,7 @@ impl Project {
         } else {
             // A project with an explicit layout owns its document head.
             let head = default_layout();
-            head.render(
+            has_islands |= head.render_tracked(
                 &context,
                 &self.components,
                 &self.base,
@@ -376,8 +378,7 @@ impl Project {
             );
         }
         if self.config.browser_navigation
-            || (self.assets.contains_key("/_rib/browser.js")
-                && document.contains(" data-rib-island=\""))
+            || (self.assets.contains_key("/_rib/browser.js") && has_islands)
         {
             let navigation = if self.config.browser_navigation {
                 format!(" data-rib-navigation=\"{}\"", self.base)
@@ -427,7 +428,7 @@ impl Project {
             write_export(stage.path(), &file, html.as_bytes(), &mut generated)?;
             count += 1;
         }
-        let (_, fallback) = self.render_not_found();
+        let (_, fallback) = self.render_not_found(true);
         write_export(
             stage.path(),
             "404.html",
@@ -448,12 +449,13 @@ impl Project {
         Ok(count)
     }
 
-    fn render_not_found(&self) -> (u16, String) {
-        let data = self
+    fn render_not_found(&self, static_build: bool) -> (u16, String) {
+        let mut data = self
             .not_found
             .as_ref()
             .map(|page| page.data.clone())
             .unwrap_or_default();
+        data.insert("static_build".into(), static_build.into());
         (
             404,
             self.document(
@@ -680,10 +682,13 @@ const NAVIGATION_BUNDLE: (&[u8], &[u8]) = (
 );
 
 fn etag(contents: &[u8]) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hash = std::collections::hash_map::DefaultHasher::new();
-    contents.hash(&mut hash);
-    format!("\"{:016x}\"", hash.finish())
+    // Use fixed 64-bit FNV-1a so ETags stay identical across builds and restarts.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &byte in contents {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("\"{hash:016x}\"")
 }
 
 fn asset(body: Bytes, content_type: &'static str) -> Asset {
