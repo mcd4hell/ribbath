@@ -26,7 +26,7 @@ const br = spawn(TARAYICI, ['--headless=new', `--remote-debugging-port=${PORT}`,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let targets;
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 100; i++) {
   try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); if (targets.find((t) => t.type === 'page')) break; } catch {}
   await sleep(200);
 }

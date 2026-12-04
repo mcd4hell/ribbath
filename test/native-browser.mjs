@@ -18,18 +18,21 @@ const port = 9600 + Math.floor(Math.random() * 500);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rib-native-browser-'));
 // CHROME_FLAGS: CI runnerlarında sandbox çekirdek kısıtları Chrome'u başlatmadan öldürebilir.
 const extraFlags = (process.env.CHROME_FLAGS ?? '').split(/\s+/).filter(Boolean);
-const browser = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', ...extraFlags, 'about:blank'], { stdio: 'ignore' });
+const browser = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', ...extraFlags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+// Chrome açılmazsa nedenini görebilmek için stderr'i tut (son ~8 KB).
+const chromeLog = [];
+browser.stderr?.on('data', (chunk) => { chromeLog.push(chunk); if (chromeLog.length > 16) chromeLog.shift(); });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitFor(work, label) {
-  for (let attempt = 0; attempt < 65; attempt++) {
+  for (let attempt = 0; attempt < 130; attempt++) {
     try {
       const value = await work();
       if (value) return value;
     } catch (error) {
-      if (attempt === 64) throw error;
+      if (attempt === 129) throw error;
     }
-    await sleep(100);
+    await sleep(150);
   }
   throw new Error(`Timed out waiting for ${label}`);
 }
@@ -76,10 +79,16 @@ try {
     });
     base = `http://127.0.0.1:${staticServer.address().port}${(process.argv[4] ?? '/ribbath').replace(/\/+$/, '')}`;
   }
-  const devtools = await waitFor(async () => {
-    const pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-    return pages.find((page) => page.type === 'page');
-  }, 'browser DevTools');
+  let devtools;
+  try {
+    devtools = await waitFor(async () => {
+      const pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      return pages.find((page) => page.type === 'page');
+    }, 'browser DevTools');
+  } catch (error) {
+    browser.kill();
+    throw new Error(`Chrome DevTools port ${port} did not open: ${error.message}\nChrome stderr (tail): ${chromeLog.join('') || '(empty)'}`);
+  }
   ws = new WebSocket(devtools.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     ws.addEventListener('open', resolve, { once: true });
