@@ -313,6 +313,7 @@ export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev
       const css = new Map();
       globalThis.__ribBaslik = null;
       globalThis.__ribKonum = url;
+      globalThis.__ribTaban = T || null;
       let html = Page ? Page.render({ params, url, veri }, css) : '404 · Sayfa bulunamadı';
       if (project.layout) {
         const L = (await imp(project.layout)).default;

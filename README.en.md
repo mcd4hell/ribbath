@@ -10,6 +10,8 @@ npm install
 npm run dev      # http://localhost:3000 (the ornek/ project)
 ```
 
+**Live demo:** https://mcd4hell.github.io/ribbath/ — the example site, pre-rendered and served as static files with no server.
+
 ![Ribbath home](docs/screens/home-desktop.png)
 
 ## Why it is fast
