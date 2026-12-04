@@ -2,6 +2,8 @@
 
 Ribbath is a Rust-native web framework for file-based routing, server-rendered `.rib` templates, and static exports. **darkrib** is its component kit, with light and dark themes and self-hosted Montserrat.
 
+**Live demos:** [native framework demo](https://mcd4hell.github.io/ribbath/native/) (this repository, deployed from the static export) · [legacy JavaScript toolchain example](https://mcd4hell.github.io/ribbath/)
+
 ## Quick start
 
 Use a current stable Rust toolchain. The native framework and example do not require Node.js.

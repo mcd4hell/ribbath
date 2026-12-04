@@ -5,6 +5,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
+// Kullanım:
+//   node test/native-browser.mjs http://127.0.0.1:3110/ribbath     (canlı sunucu)
+//   node test/native-browser.mjs --static [distDizini] [onek]       (statik dışa aktarım)
+//     varsayılanlar: native-demo/dist ve /ribbath
 const target = process.argv[2] ?? 'http://127.0.0.1:3100';
 const chrome = [process.env.CHROME_YOLU, 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
   .find((file) => file && fs.existsSync(file));
@@ -30,7 +34,7 @@ async function waitFor(work, label) {
   throw new Error(`Timed out waiting for ${label}`);
 }
 
-function serveExport(directory) {
+function serveExport(directory, prefix = '/ribbath') {
   const root = path.resolve(directory);
   assert.ok(fs.existsSync(path.join(root, 'index.html')), 'Build the prefixed native demo before testing its export');
   const mime = {
@@ -42,7 +46,6 @@ function serveExport(directory) {
   };
   return http.createServer((request, response) => {
     const { pathname } = new URL(request.url, 'http://localhost');
-    const prefix = '/ribbath';
     const file = pathname.startsWith(prefix + '/') ? path.resolve(root, '.' + pathname.slice(prefix.length)) : '';
     if (!file.startsWith(root + path.sep) && pathname !== prefix && pathname !== prefix + '/') {
       response.writeHead(404).end();
@@ -66,12 +69,12 @@ let staticServer;
 try {
   let base = target.replace(/\/$/, '');
   if (target === '--static') {
-    staticServer = serveExport(process.argv[3] ?? 'native-demo/dist');
+    staticServer = serveExport(process.argv[3] ?? 'native-demo/dist', process.argv[4] ?? '/ribbath');
     await new Promise((resolve, reject) => {
       staticServer.once('error', reject);
       staticServer.listen(0, '127.0.0.1', resolve);
     });
-    base = `http://127.0.0.1:${staticServer.address().port}/ribbath`;
+    base = `http://127.0.0.1:${staticServer.address().port}${(process.argv[4] ?? '/ribbath').replace(/\/+$/, '')}`;
   }
   const devtools = await waitFor(async () => {
     const pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json();

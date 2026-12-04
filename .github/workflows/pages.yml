@@ -24,8 +24,15 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
       - name: build the example site under /ribbath
         run: node bin/rib.js derle ornek --taban=/ribbath
+      - name: build the native demo under /ribbath/native
+        run: |
+          cargo build --locked --release -p rib-web
+          target/release/rib build native-demo --base /ribbath/native
+          mkdir -p ornek/dist/native
+          cp -a native-demo/dist/. ornek/dist/native/
       - name: disable Jekyll (keep _rib/, dotfiles)
         run: touch ornek/dist/.nojekyll
       - name: assert asset paths are prefixed
@@ -37,8 +44,15 @@ jobs:
           if(/href=\"\\/mat\"/.test(html)) throw new Error('unprefixed link found');
           if(!fs.existsSync('ornek/dist/_rib/mat.js')) throw new Error('math engine missing');
           if(!fs.existsSync('ornek/dist/mat/index.html')) throw new Error('prerendered /mat missing');
+          if(!fs.existsSync('ornek/dist/native/ui/index.html')) throw new Error('native demo missing');
+          if(!fs.readFileSync('ornek/dist/native/ui/index.html','utf8').includes('/ribbath/native/darkrib.css')) throw new Error('native demo not prefixed');
           console.log('dist looks deployable');
           "
+      - name: test the merged static export in Chrome
+        env:
+          CHROME_YOLU: /usr/bin/google-chrome
+          CHROME_FLAGS: --no-sandbox --disable-dev-shm-usage
+        run: node test/native-browser.mjs --static ornek/dist/native /ribbath/native
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
