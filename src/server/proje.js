@@ -23,14 +23,17 @@ export function stripTaban(pathname, taban) {
   return pathname === taban || pathname.startsWith(taban + '/') ? pathname.slice(taban.length) || '/' : pathname;
 }
 
+const publicUrl = (p, taban) => (p?.startsWith('/') && !p.startsWith('//') && stripTaban(p, taban) === p ? taban + p : p);
+
 /** darkrib CSS'i: projedeki tüm .rib/.js/.html dosyalarındaki sınıflardan üretilir */
-export async function darkribCss(root, config, { minify = false } = {}) {
+export async function darkribCss(root, config, { minify = false, taban = '' } = {}) {
   const { tara, olustur, kucult } = await import('darkrib');
   const kume = new Set();
   const files = walkFiles(root, (p) => /\.(rib|m?js|html)$/.test(p) && !/rib\.config/.test(p));
   for (const f of files) tara(fs.readFileSync(f, 'utf8'), kume);
   const opts = typeof config.darkrib === 'object' ? config.darkrib : {};
-  const css = olustur(kume, opts);
+  const font = opts.font?.yol ? { ...opts.font, yol: publicUrl(opts.font.yol, taban) } : opts.font;
+  const css = olustur(kume, { ...opts, font });
   return minify ? kucult(css) : css;
 }
 export const RUNTIME_DIR = path.join(PKG, 'src/runtime');
@@ -65,6 +68,7 @@ export const jsFiles = (root) =>
   walkFiles(root, (p) => /\.m?js$/.test(p) && !/rib\.config\.m?js$/.test(p)).map((p) => posix(path.relative(root, p)));
 
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const pagePatterns = new WeakMap();
 
 /** sayfalar/ klasörünü tarayıp rota tablosu çıkarır. */
 export function scanPages(root) {
@@ -122,7 +126,9 @@ export function matchPage(pages, pathname) {
   let p;
   try { p = decodeURIComponent(pathname); } catch { p = pathname; }
   for (const pg of pages) {
-    const m = new RegExp(pg.re).exec(p);
+    let pattern = pagePatterns.get(pg);
+    if (!pattern) { pattern = new RegExp(pg.re); pagePatterns.set(pg, pattern); }
+    const m = pattern.exec(p);
     if (m) {
       const params = {};
       pg.keys.forEach((k, i) => (params[k] = m[i + 1]));
@@ -291,11 +297,11 @@ export async function loadPageData(ssrDir, page, ctx) {
  */
 export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev = false, onError, config = {}, cssHref = null, taban = '' }) {
   const T = String(taban || '').replace(/\/+$/, '');
-  const yol = (p) => (p && !/^(?:[a-z]+:)?\/\//i.test(p) && p.startsWith('/') ? T + p : p);
+  const yol = (p) => publicUrl(p, T);
   const rota = stripTaban(url.pathname, T);
   const hit = matchPage(project.pages, rota);
   let body = '', styles = '', title = config.baslik || 'Ribbath', status = hit ? 200 : 404, veri;
-  const preload = [`${T}/_rib/index.js`, `${T}/_rib/router.js`, `${T}/_rib/routes.js`];
+  const preload = [`${T}/_rib/index.js`, `${T}/_rib/router.js`, `${T}/_rib/motion.js`, `${T}/_rib/routes.js`];
   if (hit) preload.push(pageUrl(hit.page.rel));
   else if (project.notFound) preload.push(pageUrl(project.notFound));
   if (project.layout) preload.push(pageUrl(project.layout));
@@ -310,15 +316,15 @@ export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev
         Page = r.mod.default;
         veri = r.veri;
       } else if (project.notFound) Page = (await imp(project.notFound)).default;
+      const Layout = project.layout ? (await imp(project.layout)).default : null;
       const css = new Map();
       globalThis.__ribBaslik = null;
       globalThis.__ribKonum = url;
       globalThis.__ribTaban = T || null;
       let html = Page ? Page.render({ params, url, veri }, css) : '404 · Sayfa bulunamadı';
-      if (project.layout) {
-        const L = (await imp(project.layout)).default;
+      if (Layout) {
         const inner = html;
-        html = L.render({ $$slot: () => inner }, css);
+        html = Layout.render({ $$slot: () => inner }, css);
       }
       body = html;
       if (globalThis.__ribBaslik) title = globalThis.__ribBaslik;
@@ -334,8 +340,9 @@ export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev
   const dark = !!config.darkrib;
   // kendi barındırılan yazı tipi: gövde ağırlığını önden yükle (düzen kayması olmasın)
   const font = dark && typeof config.darkrib === 'object' && config.darkrib.font?.yol ? config.darkrib.font : null;
-  const fontPreload = font ? [400, 600].filter((w) => (font.agirliklar || [400, 500, 600, 700]).includes(w))
-    .map((w) => `<link rel="preload" href="${escHtml(yol(`${font.yol}-${w}-latin.woff2`))}" as="font" type="font/woff2" crossorigin>`).join('') : '';
+  const fontFiles = !font ? [] : font.agirlikAraligi ? [`${font.yol}.woff2`]
+    : [400, 600].filter((w) => (font.agirliklar || [400, 500, 600, 700]).includes(w)).map((w) => `${font.yol}-${w}-latin.woff2`);
+  const fontPreload = fontFiles.map((file) => `<link rel="preload" href="${escHtml(yol(file))}" as="font" type="font/woff2" crossorigin>`).join('');
   const tabanScript = T ? `<script>globalThis.__ribTaban=${safeJson(T)};</script>` : '';
   const html = `<!doctype html>
 <html lang="${escHtml(config.dil || 'tr')}">
@@ -356,7 +363,7 @@ ${styles}
 <body>
 <div id="app">${body}</div>
 ${veri !== undefined ? `<script id="__rib_veri" type="application/json">${safeJson({ veri })}</script>` : ''}
-<script type="module">import { start } from "${T}/_rib/router.js"; import r from "${T}/_rib/routes.js"; start(r, { dev: ${dev ? 'true' : 'false'} });</script>
+<script type="module">import { start } from "${T}/_rib/router.js"; import r from "${T}/_rib/routes.js"; start(r, { dev: ${dev ? 'true' : 'false'}, motion: ${safeJson(config.sayfaAnimasyonu || false)} });</script>
 ${dev ? `<script>new EventSource("${T}/_rib/olaylar").onmessage = () => location.reload();</script>` : ''}
 </body>
 </html>`;

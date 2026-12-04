@@ -1,0 +1,5 @@
+{#if href}
+  <a class="dr-button {tone}" href={href} data-rib-link><slot /></a>
+{:else}
+  <button class="dr-button {tone}" type={type} disabled={disabled}><slot /></button>
+{/if}

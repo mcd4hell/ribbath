@@ -1,3 +1,6 @@
+import { cancelMotion, collectOutros, hasMove, playMove, prefersReducedMotion, removeWithMotion, setTransition } from './motion.js';
+export { animateMotion, motionEasing, setMove as $$move } from './motion.js';
+
 ﻿// Ribbath çalışma zamanı: derlenmiş bileşenlerin kullandığı küçük DOM yardımcıları.
 // Sanal DOM yok; derleyici hangi düğümün ne zaman güncelleneceğini önceden bilir.
 
@@ -199,11 +202,12 @@ export const $$el = (n, svg) => (svg ? document.createElementNS('http://www.w3.o
 export const $$tx = (s) => document.createTextNode(s);
 export const $$cm = () => document.createTextNode('');
 export const $$ins = (t, n, a) => t.insertBefore(n, a || null);
-export function $$rm(n) {
-  if (n && typeof n.__ribOut === 'function') { const out = n.__ribOut; n.__ribOut = null; out(() => __ribRm(n)); return; }
-  __ribRm(n);
+export function $$rm(n, dispose) {
+  removeWithMotion(n, () => {
+    if (n.parentNode) n.parentNode.removeChild(n);
+    dispose?.();
+  });
 }
-function __ribRm(n) { if (n.parentNode) n.parentNode.removeChild(n); }
 export const $$s = (v) => (v == null ? '' : '' + v);
 export const $$num = (v) => (v === '' ? null : +v);
 export const $$cls = (v, sc) => (v == null || v === false ? sc : sc ? v + ' ' + sc : '' + v);
@@ -265,12 +269,18 @@ export function $$mount(C, t, a, props) {
 export function $$if(t, a, select, facs, mask) {
   let i = select();
   let b = i >= 0 ? facs[i](t, a) : null;
+  let leaving;
   return {
     u(d) {
       if (d & mask) {
         const ni = select();
         if (ni !== i) {
-          if (b) b.d();
+          if (b) {
+            const finish = collectOutros(() => b.d());
+            if (finish) (leaving ??= new Map()).set(i, finish);
+          }
+          leaving?.get(ni)?.();
+          leaving?.delete(ni);
           i = ni;
           b = i >= 0 ? facs[i](t, a) : null;
           return;
@@ -278,7 +288,10 @@ export function $$if(t, a, select, facs, mask) {
       }
       if (b) b.u(d);
     },
-    d() { if (b) b.d(); },
+    d() {
+      if (leaving) for (const finish of leaving.values()) finish();
+      if (b) b.d();
+    },
   };
 }
 
@@ -342,18 +355,24 @@ export function $$eachK(t, a, get, fac, mask, elseFac, keyFn, flip) {
       n = next;
     }
   };
-  const ilkOge = (b) => {
-    let n = b.s.nextSibling;
-    while (n && n !== b.e) {
-      if (n.nodeType === 1) return n;
-      n = n.nextSibling;
+  const build = (list, dirty) => {
+    const beforeMoves = [];
+    if (flip && !prefersReducedMotion()) {
+      for (const b of order) {
+        let first = null, marked = false;
+        for (let el = b.s.nextSibling; el && el !== b.e; el = el.nextSibling) {
+          if (el.nodeType !== 1) continue;
+          first ??= el;
+          if (hasMove(el)) {
+            marked = true;
+            beforeMoves.push([el, el.getBoundingClientRect()]);
+          }
+        }
+        // Support existing compiled lists that only pass the FLIP flag.
+        if (!marked && first) beforeMoves.push([first, first.getBoundingClientRect()]);
+      }
+      for (const [el] of beforeMoves) cancelMotion(el, 'layout');
     }
-    return null;
-  };
-  const build = (list) => {
-    // FLIP: ölç → taşı → ters çevir → oynat
-    const once = flip ? new Map() : null;
-    if (flip) for (const b of order) { const el = ilkOge(b); if (el) once.set(b, el.getBoundingClientRect()); }
     const next = new Map();
     const nextOrder = [];
     list.forEach((v, k) => {
@@ -381,23 +400,11 @@ export function $$eachK(t, a, get, fac, mask, elseFac, keyFn, flip) {
     }
     map = next;
     order = blocks;
-    if (flip) {
-      for (const b of order) {
-        const el = ilkOge(b);
-        const r0 = once.get(b);
-        if (!el || !r0) continue;
-        const r1 = el.getBoundingClientRect();
-        const dx = r0.left - r1.left;
-        const dy = r0.top - r1.top;
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-          try {
-            el.animate(
-              [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-              { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
-            );
-          } catch {}
-        }
-      }
+    for (const b of order) if (b.yeni) { b.yeni = false; b.f.u(dirty, b.v, b.k); }
+    if (beforeMoves.length) {
+      const after = beforeMoves.filter(([el]) => el.isConnected && !el.inert)
+        .map(([el, from]) => [el, from, el.getBoundingClientRect()]);
+      for (const [el, from, to] of after) playMove(el, from, to);
     }
   };
   build(toArr(get()));
@@ -406,8 +413,7 @@ export function $$eachK(t, a, get, fac, mask, elseFac, keyFn, flip) {
     u(d) {
       if (d & mask) {
         const list = toArr(get());
-        build(list);
-        for (const b of order) if (b.yeni) { b.yeni = false; b.f.u(d, b.v, b.k); }
+        build(list, d);
         if (order.length && els) { els.d(); els = null; }
         else if (!order.length && elseFac && !els) els = elseFac(t, a);
         else if (els) els.u(d);
@@ -489,59 +495,8 @@ export function $$act(node, fn, param) {
 }
 
 
-// ---- Geçiş animasyonları: transition:ad={p} / in:ad={p} / out:ad={p}
-//     Hazır: fade, slide, fly, scale, blur. Özel: fn(el, params) -> { duration, easing, keyframes, delay }
-const __ease = 'cubic-bezier(0.4, 0, 0.2, 1)';
-function __kf(name, el, params) {
-  const p = params || {};
-  switch (name) {
-    case 'fade': return { kf: [{ opacity: 0 }, { opacity: 1 }], css0: {}, css1: {} };
-    case 'slide': {
-      const axis = p.axis === 'x' ? 'X' : 'Y';
-      const d = p.x ?? p.y ?? (axis === 'X' ? '-100%' : '-100%');
-      return { kf: [{ transform: `translate${axis}(${d})`, opacity: 0 }, { transform: `translate${axis}(0)`, opacity: 1 }] };
-    }
-    case 'fly': {
-      const x = p.x ?? 0, y = p.y ?? 0;
-      return { kf: [{ transform: `translate(${x}px, ${y}px)`, opacity: p.opacity ?? 0 }, { transform: 'translate(0, 0)', opacity: 1 }] };
-    }
-    case 'scale': return { kf: [{ transform: `scale(${p.start ?? 0.8})`, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }] };
-    case 'blur': return { kf: [{ filter: `blur(${p.amount ?? 5}px)`, opacity: 0 }, { filter: 'blur(0)', opacity: 1 }] };
-    default: return { kf: [{ opacity: 0 }, { opacity: 1 }] };
-  }
-}
-
-/** transition:ad={p} / in:ad={p} / out:ad={p}. mode: 'in' | 'out' | 'both' */
-export function $$trans(el, name, params, mode = 'both') {
-  if (!el || typeof el.animate !== 'function') return;
-  const p = params || {};
-  const custom = typeof name === 'function' ? (name(el, p) || {}) : null;
-  const name2 = typeof name === 'string' ? name : null;
-  const base = custom || __kf(name2, el, p);
-  let kf = base.keyframes || base.kf || [{ opacity: 0 }, { opacity: 1 }];
-  const duration = custom?.duration ?? p.duration ?? 400;
-  const easing = custom?.easing ?? p.easing ?? __ease;
-  const delay = custom?.delay ?? p.delay ?? 0;
-  const opts = { duration, easing, delay, fill: 'both' };
-  if (mode === 'in' || mode === 'both') {
-    // append'ten sonra çalış
-    const run = () => { try { el.animate(kf, opts); } catch {} };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
-    else queueMicrotask(run);
-  }
-  if (mode === 'out' || mode === 'both') {
-    el.__ribOut = (cb) => {
-      let done = false;
-      const finish = () => { if (done) return; done = true; cb(); };
-      try {
-        const a = el.animate([...kf].reverse(), { ...opts, delay: 0 });
-        a.onfinish = finish;
-        a.oncancel = finish;
-        // güvenlik: duration+delay+50ms sonra kaldır
-        setTimeout(finish, duration + delay + 50);
-      } catch { finish(); }
-    };
-  }
+export function $$trans(node, name, params, mode = 'both', intro = true) {
+  setTransition(node, name, params, mode, intro);
 }
 
 // ---- Liquid Glass ----------------------------------------------------------

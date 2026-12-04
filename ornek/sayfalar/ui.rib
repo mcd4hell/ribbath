@@ -26,7 +26,7 @@
 
   const FAQ = [
     { title: 'Is there a virtual DOM?', body: 'No. The compiler emits direct DOM instructions and each state variable owns a bit, so updates touch only dependent nodes.' },
-    { title: 'Does it ship JavaScript to the client?', body: 'Yes — a compiled component plus a ~5 KB gzipped runtime. No framework runtime, no diffing.' },
+    { title: 'Does it ship JavaScript to the client?', body: 'Yes. Compiled components use a small runtime for DOM updates, navigation and motion.' },
     { title: 'Where do components live?', body: 'Anywhere under bilesenler/. Import them by relative path; props are plain assignments.' },
   ];
 
@@ -125,7 +125,7 @@
 
 <Sheet open={sheet} on:close={() => (sheet = false)} title="Bottom sheet">
   <p class="pb-4 text-subheadline text-label-2">
-    Sheets are components too: <code>bind:open</code>, a slot, a close event and a fly transition.
+    The sheet uses a slot, emits a close event and shares its fly transition with the motion engine.
   </p>
   <button class="ios-btn ios-btn-block ios-btn-tinted" type="button" on:click={() => (sheet = false)}>Close</button>
 </Sheet>

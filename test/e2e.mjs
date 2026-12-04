@@ -46,7 +46,17 @@ const ev = async (expr) => {
 };
 await send('Runtime.enable');
 await send('Page.enable');
+await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  window.motionCalls = [];
+  const nativeAnimate = Element.prototype.animate;
+  Element.prototype.animate = function (frames, timing) {
+    const animation = nativeAnimate.call(this, frames, timing);
+    motionCalls.push({ node: this, frames, timing, animation });
+    return animation;
+  };
+` });
 
 let pass = 0, fail = 0;
 const check = (name, cond, info) => { if (cond) { pass++; console.log('  ✓', name); } else { fail++; console.log('  ✗', name, info ?? ''); } };
@@ -58,7 +68,9 @@ const tik = async (sel, i = 0) => { await ev(`document.querySelectorAll(${JSON.s
 console.log('ana sayfa');
 await git('/');
 check('SSR + canlanma', (await txt('h1')).includes('A compiled language'));
-check('darkrib CSS yüklendi (OLED siyah)', await ev(`(() => { const bg = getComputedStyle(document.body).backgroundColor; const aurora = document.querySelector('.dr-aurora'); return (bg === 'rgba(0, 0, 0, 0)' || bg === 'rgb(0, 0, 0)') && !!aurora; })()`));
+check('ilk açılışta sayfa animasyonu yok', await ev(`!motionCalls.some((m) => m.node.matches('main'))`));
+check('darkrib CSS yüklendi (OLED siyah)', await ev(`getComputedStyle(document.documentElement).backgroundColor === 'rgb(0, 0, 0)'`));
+check('ana sayfa başka rotaları ve sunucu saatini kendiliğinden yüklemiyor', await ev(`!performance.getEntriesByType('resource').some(({ name }) => /\\/(api\\/saat|sayfalar\\/(pano|ui|mat|giris)\\.rib)/.test(name))`));
 await tik('[aria-label="Increase"]');
 check('sayaç: 3 → 4, square 16', (await ev(`document.querySelector('.ios-list strong').textContent`)) === '4' && (await all('.ios-list span')).some((s) => s === 'square 16'));
 check('bileşen olayı üst bileşene ulaştı', (await all('.ios-list-footer'))[0].includes('Last value: 4'));
@@ -73,14 +85,19 @@ await tik('[aria-label="Delete: Learn Ribbath"]');
 check('anahtarlı liste: silinen öğe gitti, diğer satırın DOM düğümü aynı kaldı', !(await all('.ios-cell-title')).includes('Learn Ribbath') && (await ev(`document.contains(window.__satir) && window.__satir.textContent.includes('darkrib')`)));
 await tik('[aria-label^="Complete: Design the first screen"]');
 check('tamamla → rozet 1, üstü çizili', (await txt('.ios-badge')) === '1' && (await ev(`window.__satir.querySelector('.ios-cell-title').classList.contains('line-through')`)));
+await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Fetch server time')).click()`);
 await sleep(500);
 check('{#await}: sunucu saati geldi', /\d\d:\d\d/.test((await ev(`[...document.querySelectorAll('.ios-cell-detail')].map(e=>e.textContent).join(' ')`)) || ''));
 
 console.log('gezinme');
 await ev(`window.__isaret = 1`);
+await ev(`document.querySelector('.ios-tab[href="/blog"]').focus()`);
+await sleep(250);
+check('klavye odağı rotayı önceden yükler', await ev(`performance.getEntriesByType('resource').some(({ name }) => name.includes('/_rib/veri/blog.json'))`));
 await tik('.ios-tab[href="/blog"]');
 await sleep(500);
 check('blog: sayfa yenilenmeden', (await ev('window.__isaret')) === 1 && (await txt('h1')) === 'Blog');
+check('rota geçişi yalnızca içerik alanına uygulanıyor', await ev(`motionCalls.some((m) => m.node.matches('main') && m.timing.duration === 165) && !motionCalls.some((m) => m.node.closest('header'))`));
 check('sekme aria-current güncellendi', (await ev(`document.querySelector('.ios-tab[aria-current]').getAttribute('href')`)) === '/blog');
 check('sunucu verisi: 3 yazı', (await ev(`document.querySelectorAll('a.ios-cell').length`)) === 3);
 await tik('a.ios-cell');
@@ -106,12 +123,12 @@ await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textCo
 await sleep(100);
 check('sheet açıldı', await ev(`!!document.querySelector('.ios-sheet')`));
 await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
-await sleep(80);
+await sleep(250);
 check('Escape ile kapandı', await ev(`!document.querySelector('.ios-sheet')`));
 await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Clear cache')).click()`);
 await sleep(80);
 await ev(`[...document.querySelectorAll('.ios-alert-actions button')].find((b) => b.textContent === 'Delete').click()`);
-await sleep(80);
+await sleep(200);
 check('uyarı → Delete', (await ev(`!document.querySelector('.ios-alert')`)) && (await all('.ios-cell-title')).includes('Cache cleared.'));
 await ev(`[...document.querySelectorAll('input[type=radio]')].find((r) => r.value === 'large').click()`);
 await sleep(150);
@@ -127,9 +144,11 @@ await ev(`(() => { const i = document.querySelector('input[type=text]'); i.value
 await sleep(250);
 check('pano: görev eklendi', (await all('.ios-cell-title')).some((t) => t.includes('E2E görevi')));
 const onceSatirlar = (await all('.ios-cell-title')).slice().sort();
+await ev(`window.boardRows = [...document.querySelectorAll('.ios-cell [aria-label^="Sil:"]')].map((button) => button.closest('.ios-cell'))`);
 await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Açıklar üstte')).click()`);
 await sleep(350);
 check('pano: animate:flip sıralaması satırları koruyor', JSON.stringify((await all('.ios-cell-title')).slice().sort()) === JSON.stringify(onceSatirlar));
+check('pano: FLIP aynı DOM düğümlerine ayarlanabilir süre uygular', await ev(`boardRows.length > 1 && boardRows.every((row) => row.isConnected) && motionCalls.some((m) => boardRows.includes(m.node) && m.timing.duration === 205 && m.timing.composite === 'add')`));
 await ev(`[...document.querySelectorAll('.ios-segmented .ios-segment')].find((b) => b.textContent.trim().startsWith('Açık')).click()`);
 await sleep(200);
 check('pano: süzgeç (açık) listeyi daralttı', await ev(`document.body.textContent.includes('E2E görevi')`));
@@ -152,18 +171,45 @@ await sleep(250);
 await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open sheet')).click()`);
 await sleep(350);
 check('ui: sheet açıldı', await ev(`!!document.querySelector('.ios-sheet')`));
+check('sheet çıkarken slot içeriğini korur ve etkileşimi durdurur', await ev(`(async () => {
+  const panel = document.querySelector('.ios-sheet');
+  dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await Promise.resolve();
+  return panel.isConnected && panel.inert && [...panel.querySelectorAll('button')].some((b) => b.textContent === 'Close');
+})()`));
+check('sheet hızla tekrar açılınca eski panel temizlenir', await ev(`(async () => {
+  const old = document.querySelector('.ios-sheet');
+  [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open sheet')).click();
+  await Promise.resolve();
+  return !old?.isConnected && document.querySelectorAll('.ios-sheet').length === 1;
+})()`));
 await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
 await sleep(400);
 check('ui: Escape ile kapandı', await ev(`!document.querySelector('.ios-sheet')`));
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+check('az hareket: sheet yalnızca opaklıkla geri bildirim verir', await ev(`(async () => {
+  const start = motionCalls.length;
+  [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open sheet')).click();
+  await Promise.resolve(); await Promise.resolve();
+  const panel = motionCalls.slice(start).find((m) => m.node.matches('.ios-sheet'));
+  return !!panel && panel.timing.duration <= 100 && panel.frames.every((frame) => !('translate' in frame));
+})()`));
+await ev(`document.querySelector('.ios-tab[href="/mat"]').click()`);
+await sleep(300);
+check('az hareket: rota geçişi atlanır ve açık panel temizlenir', (await txt('h1')) === 'Solve equations.' && await ev(`!document.querySelector('.ios-sheet') && !motionCalls.some((m) => m.node.matches('main'))`));
+await send('Emulation.setEmulatedMedia', { features: [] });
 
 console.log('mat');
 await git('/mat');
-check('mat: SSR başlık + gömülü ölçüm', (await txt('h1')).includes('Solve equations') && (await ev(`document.body.textContent.includes('GFLOP/s')`)) && (await ev(`document.body.textContent.includes('13') || document.body.textContent.includes('ms')`)));
+check('mat: ilk açılışta benchmark çalışmıyor', (await txt('h1')).includes('Solve equations') && await ev(`document.body.textContent.includes('Press solve') && !document.body.textContent.includes('GFLOP/s')`));
 check('mat: Newton kökü SSR ile geldi', (await ev(`document.body.textContent.includes('1.5213797068')`)));
 check('mat: RK4 doğrulama (e hatası)', await ev(`!!document.querySelector('section svg path')`));
 await ev(`(() => { const i = document.querySelector('input[aria-label="Expression"]'); i.value = 'cos(x) * x + 1'; i.dispatchEvent(new Event('input')); })()`);
 await sleep(80);
 check('mat: ifade yeniden derlendi', (await ev(`document.body.textContent.includes('Math.cos(x)*x')`)));
+await ev(`document.querySelector('input[aria-label="Expression"]').form.querySelector('button').click()`);
+await sleep(120);
+check('mat: özel ifade ölçülür, varsayılan JS ile karşılaştırılmaz', await ev(`document.body.textContent.includes('1,000,000 evals · compiled') && !document.body.textContent.includes('1,000,000 evals · hand-written JS')`));
 await ev(`[...document.querySelectorAll('button.ios-cell')].find((b) => b.textContent.includes('Solve ')).click()`);
 await sleep(900);
 check('mat: çözüm ölçüldü (zaman + kalıntı + GFLOP/s)', (await ev(`[...document.querySelectorAll('.ios-cell-detail')].filter((e) => /ms$/.test(e.textContent.trim())).length >= 1 && document.body.textContent.includes('GFLOP/s')`)));

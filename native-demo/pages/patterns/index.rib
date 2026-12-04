@@ -1,0 +1,14 @@
+<article class="reading">
+  <h1>Request patterns</h1>
+  <p class="lede">Static pages are exported during the build. The Rust server renders parameterized routes with data from each request.</p>
+  <section class="reading-section">
+    <h2>Send data to a route</h2>
+    <p>Submit the form to see how the server resolves route parameters and query fields.</p>
+    <form class="demo-form" action="/patterns/form">
+      <label class="dr-field">Project name <input name="name" required maxlength="60" placeholder="e.g. sample" /></label>
+      <div><Button type="submit" tone="primary" disabled={static_build}>Show server response</Button></div>
+      {#if static_build}<p>Run the demo on the Rust server to submit this form.</p>{/if}
+    </form>
+  </section>
+  {#if !static_build}<section class="reading-section"><h2>Health endpoint</h2><p>Check the running server at <a href="/api/health"><code>/api/health</code></a>.</p></section>{/if}
+</article>

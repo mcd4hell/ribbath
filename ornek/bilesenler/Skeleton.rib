@@ -6,7 +6,7 @@
 </script>
 
 <span
-  class="block animate-pulse bg-fill-3"
+  class="block animate-pulse bg-fill-3 motion-reduce:animate-none"
   style="width: {width}; height: {height}px; border-radius: {radius}px"
   aria-hidden="true"
 ></span>

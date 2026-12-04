@@ -19,13 +19,12 @@
 </script>
 
 {#if open}
-  <div class="ios-backdrop" on:click={close}></div>
-  <div class="liquid ios-sheet" role="dialog" aria-modal="true" transition:fly={{ y: 260, duration: 220 }} data-lg-depth="20" data-lg-strength="60" data-lg-cab="2">
+  <div class="ios-backdrop" data-rib-motion on:click={close} transition:fade={{ duration: 190, out: { duration: 145 } }}></div>
+  <div class="ios-sheet" data-rib-motion role="dialog" aria-modal="true" aria-label={title} transition:fly={{ y: '100%', opacity: 0.35, duration: 245, out: { duration: 170 } }}>
     <div class="ios-grabber"></div>
-    <div class="flex items-center justify-between px-4 pb-3">
-      <span class="w-16"></span>
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 pb-3">
       <h2 class="text-headline">{title}</h2>
-      <button class="ios-btn ios-btn-plain w-16 justify-end px-0 font-semibold" type="button" on:click={close}>Done</button>
+      <button class="ios-btn ios-btn-plain px-0 font-semibold" type="button" on:click={close}>Done</button>
     </div>
     <div class="px-4 pb-10">
       <slot />

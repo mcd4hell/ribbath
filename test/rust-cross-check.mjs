@@ -10,7 +10,7 @@ import { scopeCss } from '../src/compiler/css.js';
 import { ribFiles } from '../src/server/proje.js';
 
 const ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
-const BIN = process.argv[2] || process.env.RIB_CORE || path.join(ROOT, 'rust/rib-core/target/release/rib-core' + (process.platform === 'win32' ? '.exe' : ''));
+const BIN = process.argv[2] || process.env.RIB_CORE || path.join(ROOT, 'target/release/rib-core' + (process.platform === 'win32' ? '.exe' : ''));
 if (!fs.existsSync(BIN)) { console.error('rib-core bulunamadı:', BIN); process.exit(2); }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rib-rust-'));

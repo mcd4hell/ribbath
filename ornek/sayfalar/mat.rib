@@ -1,6 +1,6 @@
 <script>
   // Math engine showcase: lineer cebir, ifade derleyici, Newton, RK4 ve canlı kıyaslamalar.
-  import { baslik, onMount } from 'ribbath';
+  import { baslik } from 'ribbath';
   import { matris, coz, kalinti, ode, ifade, degerler, kok } from 'ribbath/mat';
   import Bolum from '../bilesenler/Bolum.rib';
   import Ikon from '../bilesenler/Ikon.rib';
@@ -50,16 +50,16 @@
     return { n, ms: gecen, hata: kalinti(A, x, b), gflops: ((2 / 3) * n ** 3 + 2 * n * n) / (gecen / 1000) / 1e9 };
   }
 
-  // ilk ölçüm kurulumda yapılır: SSR HTML'ine de gömülür, istemcide tazelenir
-  cozum = sistemCoz(256);
-
   // ---- 2) ifade derleyici
 
-  let metin = 'sin(x) * exp(-x/8) + x/4';
+  const ORNEK_IFADE = 'sin(x) * exp(-x/8) + x/4';
+  let metin = ORNEK_IFADE;
   let derlenen = null;
   let ifadeHatasi = null;
+  let hiz = null;
 
   function ifadeDerle(m) {
+    hiz = null;
     try { derlenen = ifade(m); ifadeHatasi = null; }
     catch (e) { derlenen = null; ifadeHatasi = e.message; }
   }
@@ -68,24 +68,19 @@
   $: cizimYolu = derlenen ? cizgi(degerler(derlenen, 240, 0, 20)) : '';
   $: derlenenKod = derlenen ? derlenen.kod : '';
 
-  let hiz = null; // { msDerli, msElle, mn, oran }
-
   function hizOlc() {
     if (!derlenen) return;
     const N = 1_000_000;
     const out = new Float64Array(N);
-    // 1) derlenmiş rib ifadesi
-    let t0 = performance.now();
-    for (let i = 0; i < N; i++) out[i] = derlenen(i * 0.001);
-    const msDerli = performance.now() - t0;
-    // 2) elle yazılmış eşdeğer JS (altın standart)
-    t0 = performance.now();
-    for (let i = 0; i < N; i++) out[0] = Math.sin(i * 0.001) * Math.exp(-(i * 0.001) / 8) + (i * 0.001) / 4;
-    const msElle = performance.now() - t0;
-    hiz = { msDerli, msElle, mn: N / msDerli / 1000, oran: msElle / msDerli };
+    function olc(fn) {
+      const t0 = performance.now();
+      for (let i = 0; i < N; i++) out[i] = fn(i * 0.001);
+      return performance.now() - t0;
+    }
+    const msDerli = olc(derlenen);
+    const msElle = metin.trim() === ORNEK_IFADE ? olc((x) => Math.sin(x) * Math.exp(-x / 8) + x / 4) : null;
+    hiz = { msDerli, msElle, oran: msElle === null ? null : msElle / msDerli };
   }
-
-  onMount(hizOlc);
 
   // ---- 3) Newton kök bulma: x³ − x − 2 = 0
 
@@ -159,46 +154,14 @@
   }
 </script>
 
-<div class="px-4">
-  <section
-    class="liquid relative mt-4 overflow-hidden rounded-[36px] px-6 py-10 md:mt-10 md:px-12 md:py-14"
-    data-lg-depth="26" data-lg-strength="58" data-lg-cab="2"
-  >
-    <span class="inline-flex items-center gap-2 rounded-full bg-white/8 px-3 py-1.5 text-footnote text-label-2 ring-1 ring-white/10">
-      <span class="size-1.5 rounded-full bg-green"></span>
-      ribbath/mat · zero dependencies
-    </span>
-
-    <h1 class="mt-5 max-w-[20ch] bg-gradient-to-b from-white via-white to-blue/60 bg-clip-text text-[2.6rem] font-bold leading-[1.02] tracking-[-0.035em] text-transparent md:text-[4rem]">
-      Solve equations.<br />Fast.
-    </h1>
-
-    <p class="mt-5 max-w-prose text-callout leading-relaxed text-label-2">
-      A numerical core built into the language: typed-array linear algebra, a compiling
-      expression engine, Newton root finding and RK4 integration — measured live on this page,
-      on your machine.
+<div lang="en">
+  <section class="math-intro">
+    <h1>Solve equations.</h1>
+    <p>
+      Try typed-array linear algebra, an expression compiler, Newton root finding and RK4 integration.
+      Benchmarks run on your device when you start them.
     </p>
-
-    <dl class="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6">
-      <div>
-        <dt class="text-footnote text-label-3">{cozum.n}×{cozum.n} solve</dt>
-        <dd class="mt-1 text-title-2 font-semibold tabular-nums">{ms(cozum.ms)}</dd>
-      </div>
-      <div>
-        <dt class="text-footnote text-label-3">expression evals</dt>
-        <dd class="mt-1 text-title-2 font-semibold tabular-nums">{hiz ? hiz.mn.toFixed(0) + 'M/sn' : '—'}</dd>
-      </div>
-      <div>
-        <dt class="text-footnote text-label-3">dependencies</dt>
-        <dd class="mt-1 text-title-2 font-semibold tabular-nums">0</dd>
-      </div>
-    </dl>
   </section>
-
-  <div class="mt-12 flex items-baseline justify-between">
-    <h2 class="text-title-2 font-semibold">Live demos</h2>
-    <span class="text-footnote text-label-3">all numbers measured on load</span>
-  </div>
 
   <div class="mt-4">
     <Bolum baslik="Linear systems · A·x = b" alt="Gaussian elimination with partial pivoting over Float64Array. Residual ‖Ax−b‖/‖b‖ stays below 1e-10 even at 1024×1024.">
@@ -238,11 +201,13 @@
         <div class="ios-cell"><span class="ios-cell-title">Compiled to</span><span class="ios-cell-detail max-w-[55%] truncate font-mono text-footnote">{derlenenKod}</span></div>
         {#if hiz}
           <div class="ios-cell"><span class="ios-cell-title">1,000,000 evals · compiled</span><span class="ios-cell-detail tabular-nums">{ms(hiz.msDerli)}</span></div>
-          <div class="ios-cell"><span class="ios-cell-title">1,000,000 evals · hand-written JS</span><span class="ios-cell-detail tabular-nums">{ms(hiz.msElle)}</span></div>
-          <div class="ios-cell">
-            <span class="ios-cell-title">Compiled / hand-written</span>
-            <span class="ios-cell-detail tabular-nums {hiz.oran >= 0.9 ? 'text-green' : 'text-orange'}">{hiz.oran.toFixed(2)}×</span>
-          </div>
+          {#if hiz.msElle !== null}
+            <div class="ios-cell"><span class="ios-cell-title">1,000,000 evals · hand-written JS</span><span class="ios-cell-detail tabular-nums">{ms(hiz.msElle)}</span></div>
+            <div class="ios-cell">
+              <span class="ios-cell-title">Compiled / hand-written</span>
+              <span class="ios-cell-detail tabular-nums {hiz.oran >= 0.9 ? 'text-green' : 'text-orange'}">{hiz.oran.toFixed(2)}×</span>
+            </div>
+          {/if}
         {/if}
       {/if}
     </Bolum>
@@ -299,3 +264,9 @@
     </Bolum>
   </div>
 </div>
+
+<style>
+  .math-intro { margin-top: clamp(28px, 7vw, 68px); padding-bottom: 24px; border-bottom: 1px solid #252c38; }
+  .math-intro h1 { font-size: clamp(2.1rem, 6vw, 3.6rem); line-height: 1.05; font-weight: 700; letter-spacing: -.035em; color: #f3f6fc; }
+  .math-intro p { max-width: 58ch; margin-top: 12px; font-size: 1rem; line-height: 1.6; color: #aab5c7; }
+</style>

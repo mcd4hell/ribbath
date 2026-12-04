@@ -44,6 +44,12 @@ olustur(siniflar, { font: { ad: 'Poppins', yol: '/fonts/poppins', agirliklar: [4
 `font-sans` / `font-display`'i bu aileye çevirir ve SF için ayarlı harf aralıklarını `harfAraligi` (varsayılan 0.35) ile ölçekler.
 *Emits self-hosted `@font-face` rules and scales SF-tuned tracking for wider faces.*
 
+Değişken bir WOFF2 dosyası için `agirlikAraligi` kullanılır. Aşağıdaki ayar `/fonts/montserrat.woff2` için 400–700 ağırlıklarını kapsayan tek bir `@font-face` üretir.
+
+```js
+olustur(siniflar, { font: { ad: 'Montserrat', yol: '/fonts/montserrat', agirlikAraligi: '400 700' } });
+```
+
 ## Tailwind ile aynı / Same as Tailwind
 
 Düzen, flex/grid, boşluk, boyut, yazı, renk, kenarlık, köşe, gölge, opaklık, filtre, geçiş, dönüşüm…

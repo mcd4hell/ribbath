@@ -18,7 +18,7 @@ const BLOCK = /^(address|article|aside|blockquote|body|dd|details|dialog|div|dl|
 const PROPS = new Set(['value', 'checked', 'selected', 'muted', 'indeterminate']);
 const MODS = { preventDefault: 1, stopPropagation: 2, self: 4, once: 8, capture: 16, passive: 32 };
 
-const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss', '$$act', '$$trans', '$$yol'];
+const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss', '$$act', '$$trans', '$$move', '$$yol'];
 const SSR_HELPERS = ['$$ssrComponent', '$$esc', '$$escAttr', '$$ssrAttr', '$$ssrCls', '$$ne', '$$s', '$$sub', '$$yol'];
 
 function hash(str) {
@@ -236,16 +236,17 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       c.push(`let ${each.pattern} = $$v;${each.index ? ` let ${each.index} = $$k;` : ''}`);
       if (each.mask) u.push(`if ($$d & ${each.mask}) { (${each.pattern} = $$v);${each.index ? ` ${each.index} = $$k;` : ''} }`);
     }
-    genChildren(children, null, aliases, { c, u, d }, false);
+    genChildren(children, null, aliases, { c, u, d }, false, each?.keyed);
     return `function ($$t, $$a${each ? ', $$v, $$k' : ''}) {\n${c.join('\n')}\nreturn {\nu($$d${each ? ', $$v, $$k' : ''}) {\n${u.join('\n')}\n},\nd() {\n${d.join('\n')}\n}\n};\n}`;
   }
 
-  function genChildren(rawChildren, parent, aliases, out, svg) {
+  function genChildren(rawChildren, parent, aliases, out, svg, keyed = false) {
     const children = cleanWs(rawChildren);
     const target = parent || '$$t';
-    const append = (v) => {
+    const append = (v, dispose) => {
       if (parent) out.c.push(`${parent}.appendChild(${v});`);
-      else { out.c.push(`$$ins($$t, ${v}, $$a);`); out.d.push(`$$rm(${v});`); }
+      else out.c.push(`$$ins($$t, ${v}, $$a);`);
+      if (dispose || !parent) out.d.push(dispose || `$$rm(${v});`);
     };
     const anchor = () => { const a = nid('a'); out.c.push(`const ${a} = $$cm();`); append(a); return a; };
 
@@ -271,7 +272,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         }
         append(t);
       } else if (n.type === 'Element') {
-        genElement(n, aliases, out, svg, append);
+        genElement(n, aliases, out, svg, append, keyed);
       } else if (n.type === 'Component') {
         const a = anchor();
         const entries = [], dyn = [];
@@ -326,7 +327,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         const inner = new Map(aliases);
         for (const nm of patternNames(pat)) inner.set(nm, list.mask);
         if (n.index) inner.set(n.index, list.mask);
-        const fac = genFragment(n.body.children, inner, { pattern: n.pattern, index: n.index, mask: list.mask });
+        const fac = genFragment(n.body.children, inner, { pattern: n.pattern, index: n.index, mask: list.mask, keyed: !!n.key });
         const els = n.else ? genFragment(n.else.children, aliases) : 'null';
         const b = nid('b');
         if (n.key) {
@@ -371,7 +372,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     }
   }
 
-  function genElement(n, aliases, out, svgParent, append) {
+  function genElement(n, aliases, out, svgParent, append, keyed) {
     const svg = svgParent || n.name === 'svg';
     if (isStatic(n)) {
       const tpl = nid('T');
@@ -383,6 +384,8 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     }
     const v = nid('e');
     const { c, u } = out;
+    const exits = n.attrs.some((a) => /^(transition|out):/.test(a.name));
+    const d = exits ? [] : out.d;
     c.push(`const ${v} = $$el(${q(n.name)}${svg ? ', 1' : ''});`);
     const late = []; // çocuklardan sonra (select value)
     const isSelect = n.name === 'select';
@@ -466,18 +469,19 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         const h = nid('h');
         c.push(`const ${h} = $$act(${v}, ${rest}, ${param.code});`);
         if (param.mask) u.push(`if ($$d & ${param.mask}) ${h}.u(${param.code});`);
-        out.d.push(`${h}.x();`);
+        d.push(`${h}.x();`);
       } else if (kind === 'transition' || kind === 'in' || kind === 'out') {
         // transition:name={p} / in:name={p} / out:name={p}
         const param = valExpr ? expr(valExpr.e, valExpr.at, aliases) : { code: 'undefined', mask: 0 };
         const mode = kind === 'transition' ? 'both' : kind === 'in' ? 'in' : 'out';
-        // append'ten sonra çalışması için rAF içinde; $$trans kendisi rAF kullanır
-        const trName = `typeof (${rest}) === 'function' ? (${rest}) : ${q(rest)}`;
+        const trName = declared.has(rest) || aliases.has(rest) ? rest : q(rest);
         c.push(`$$trans(${v}, ${trName}, ${param.code}, ${q(mode)});`);
-        // parametre değişince gelecekteki out'u etkiler; basitçe out kancasını yeniden kur
-        if (param.mask) u.push(`if ($$d & ${param.mask}) $$trans(${v}, ${trName}, ${param.code}, ${q(mode)});`);
+        if (param.mask) u.push(`if ($$d & ${param.mask}) $$trans(${v}, ${trName}, ${param.code}, ${q(mode)}, false);`);
       } else if (kind === 'animate') {
-        // animate:ad — {#each} düzeyinde FLIP olarak uygulanır (aşağıya bakın)
+        if (!keyed) fail(`"${at.name}" anahtarlı {#each} bloğunun doğrudan öğesinde kullanılmalı`, n.at);
+        const param = valExpr ? expr(valExpr.e, valExpr.at, aliases).code : 'undefined';
+        const name = declared.has(rest) || aliases.has(rest) ? rest : q(rest);
+        c.push(`$$move(${v}, ${name}, () => (${param}));`);
       } else {
         fail(`"${kind}:" yönergesi henüz desteklenmiyor`, n.at);
       }
@@ -501,9 +505,9 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
       if (mask) u.push(`if ($$d & ${mask}) ${set};`);
     }
 
-    genChildren(n.children, v, aliases, out, svg && n.name !== 'foreignObject');
+    genChildren(n.children, v, aliases, { c, u, d }, svg && n.name !== 'foreignObject');
     c.push(...late);
-    append(v);
+    append(v, exits ? `$$rm(${v}${d.length ? `, () => { ${d.join(' ')} }` : ''});` : undefined);
   }
 
   const root = genFragment(tree.children, new Map());

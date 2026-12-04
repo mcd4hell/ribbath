@@ -67,7 +67,7 @@
   <h1 class="ios-large-title pt-6 md:pt-12">Pano</h1>
   <p class="max-w-prose pb-6 text-callout text-label-2">
     Aynı depoyu ana sayfayla paylaşan bir görev panosu. Süzgeç, arama ve ilerleme
-    türetilmiş değerlerle hesaplanır; liste anahtarlıdır ve öğeler geçişle girer/çıkar.
+    türetilmiş değerlerle hesaplanır. Satırlar ekleme, silme ve sıralamada konumlarını animasyonla değiştirir.
   </p>
 
   <section class="ios-list liquid mb-8" aria-label="İlerleme" data-lg-depth="18" data-lg-strength="60" data-lg-cab="2">
@@ -99,7 +99,7 @@
     </button>
   </form>
 
-  <div class="mb-3 flex items-center justify-between gap-3">
+  <div class="board-toolbar mb-3 flex flex-wrap items-center gap-3">
     <div class="ios-segmented flex-1" role="group" aria-label="Süzgeç">
       {#each SUZGECLER as s (s.kimlik)}
         <button
@@ -131,7 +131,7 @@
     {#each sirali as is (is.id)}
       {@const etiket = is.bitti ? 'Tamamlandı' : 'Açık'}
       {@const uzun = is.metin.length > 28}
-      <div class="ios-cell py-0 pl-2" transition:slide={{ duration: 180 }} animate:flip>
+      <div class="ios-cell py-0 pl-2" in:fly={{ y: 8, duration: 170 }} animate:flip={{ duration: 205 }}>
         <button
           class="grid size-11 shrink-0 place-items-center"
           type="button"
@@ -175,3 +175,7 @@
     {/if}
   </div>
 </div>
+
+<style>
+  .board-toolbar > .ios-segmented { flex: 1 1 12rem; }
+</style>

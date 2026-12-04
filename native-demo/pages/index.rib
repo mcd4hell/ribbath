@@ -1,0 +1,24 @@
+<section class="start-intro" aria-labelledby="start-title">
+  <div class="start-copy">
+    <h1 id="start-title">Build for the<br />web in Rust.</h1>
+    <p class="lede">Ribbath compiles <code>.rib</code> templates in Rust and serves rendered HTML. File-based routes and darkrib components live in the same project.</p>
+    <div class="action-row">
+      <Button href="/ui" tone="primary">Explore the UI kit</Button>
+      <Button href="/patterns">Try a server request</Button>
+    </div>
+  </div>
+  <figure class="command-panel">
+    <figcaption>Run the example locally</figcaption>
+    <pre><code>cargo run -p rib-web -- \
+  start native-demo</code></pre>
+    <div class="command-result"><span class="status-dot" aria-hidden="true"></span><code>http://localhost:3100/</code></div>
+  </figure>
+</section>
+<section class="start-path" aria-labelledby="flow-title">
+  <h2 id="flow-title">From file to page</h2>
+  <dl class="flow-list">
+    <div><dt><code>pages/</code></dt><dd>File names define URLs. A <code>[name].rib</code> page receives its parameter from the request.</dd></div>
+    <div><dt><code>components/</code></dt><dd>Buttons, badges and notices accept props and a content slot.</dd></div>
+    <div><dt><code>public/</code></dt><dd>Fonts and stylesheets are included when you export the site.</dd></div>
+  </dl>
+</section>

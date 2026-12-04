@@ -1,0 +1,1 @@
+<main><h1>Item {params.id}</h1><p>Overview of the requested entry.</p><ul>{#each fields as field}<li>{field.label}: {field.value}</li>{/each}</ul></main>

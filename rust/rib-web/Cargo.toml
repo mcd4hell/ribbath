@@ -1,0 +1,26 @@
+[package]
+name = "rib-web"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[[bin]]
+name = "rib"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+clap = { version = "4.6", features = ["derive"] }
+flate2 = "1"
+matchit = "0.8.4"
+notify = "8.2"
+percent-encoding = "2.3.2"
+rib-core = { path = "../rib-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3.27"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "1.2"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

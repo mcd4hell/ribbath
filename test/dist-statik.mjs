@@ -86,11 +86,15 @@ const gitT = (p) => git(TABAN + p);
 await gitT('/');
 check('SSR HTML hazır geldi', (await ev(`document.querySelector('h1').textContent`)).includes('A compiled language'));
 check('istemci canlandı (router modülü yüklendi)', await ev(`document.querySelectorAll('.ios-tab').length >= 5`));
-check('darkrib CSS yüklendi', await ev(`getComputedStyle(document.body).backgroundColor !== '' && !!document.querySelector('.dr-aurora')`));
+check('darkrib CSS yüklendi', await ev(`getComputedStyle(document.documentElement).backgroundColor === 'rgb(0, 0, 0)'`));
+check('Montserrat taban yolundan yükleniyor', await ev(`
+  [...document.fonts].some((font) => font.family === 'Montserrat' && font.status === 'loaded') &&
+  performance.getEntriesByType('resource').filter(({ name }) => name.endsWith('.woff2')).map(({ name }) => new URL(name).pathname).join() === '${TABAN}/fonts/montserrat.woff2'
+`));
 await ev(`document.querySelector('.ios-tab[href="${TABAN}/mat"]').click()`);
 await sleep(900);
 check('istemci tarafı gezinme → /mat', (await ev(`document.querySelector('h1').textContent`)).includes('Solve equations'));
-check('mat sayfası motoru çalıştırıyor', await ev(`document.body.textContent.includes('GFLOP/s')`));
+check('mat sayfası motoru çalıştırıyor', await ev(`document.body.textContent.includes('1.5213797068')`));
 check('adres çubuğu tabanlı', (await ev(`location.pathname`)) === `${TABAN}/mat`);
 await gitT('/bilesenler');
 check('önceden oluşturulmuş /bilesenler', (await ev(`document.querySelector('h1').textContent`)).trim() === 'Components');

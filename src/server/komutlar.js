@@ -10,6 +10,8 @@ import {
   loadConfig, darkribCss, hasBareImport, esbuildIstemci, loadEnv, envTanimlari, envIleDerle, stripTaban,
 } from './proje.js';
 
+const RUNTIME_FILES = new Set(['index.js', 'router.js', 'motion.js', 'mat.js', 'dev-overlay.js']);
+
 async function minifyJs(code) {
   try {
     const { transform } = await import('esbuild');
@@ -103,10 +105,10 @@ export async function gelistir(root, port = 3000, opts = {}) {
         req.on('close', () => clients.delete(res));
         return;
       }
-      if (p === '/_rib/index.js' || p === '/_rib/router.js' || p === '/_rib/mat.js') return serveFile(req, res, path.join(RUNTIME_DIR, p.slice(6)));
+      if (p.startsWith('/_rib/') && RUNTIME_FILES.has(p.slice(6))) return serveFile(req, res, path.join(RUNTIME_DIR, p.slice(6)));
       if (p === '/_rib/routes.js') return send(req, res, 200, routesModule(project, pageUrl), MIME['.js'], { 'cache-control': 'no-cache' });
       if (p === '/_rib/darkrib.css') {
-        cssCache ??= await darkribCss(root, config);
+        cssCache ??= await darkribCss(root, config, { taban });
         return send(req, res, 200, cssCache, MIME['.css'], { 'cache-control': 'no-cache' });
       }
       if (p.startsWith('/_rib/veri/')) {
@@ -213,13 +215,7 @@ export async function derle(root, opts = {}) {
   // 2) istemci modülleri (npm paketi varsa önce paketlenir, sonra esbuild ile küçültülür)
   let count = 0, hamBoyut = 0, kucukBoyut = 0;
   const queue = [];
-  const yaz = async (out, js) => {
-    const min = await minifyJs(js);
-    hamBoyut += Buffer.byteLength(js);
-    kucukBoyut += Buffer.byteLength(min);
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, min);
-  };
+  const modules = new Map();
   /** Bare import varsa esbuild ile tek dosyaya paketle (minify öncesi — minify edilmiş
    *  kodu tekrar ayrıştırmak kapsam yeniden adlandırmasında çakışabiliyor). */
   const paketle = async (js, kaynakDizin, etiket) => {
@@ -233,7 +229,7 @@ export async function derle(root, opts = {}) {
       path.dirname(path.join(root, rel)),
       rel,
     );
-    await yaz(path.join(app, rel + '.js'), js);
+    modules.set(path.join(app, rel + '.js'), js);
     queue.push([rel, js]);
     count++;
   }
@@ -251,14 +247,26 @@ export async function derle(root, opts = {}) {
       copied.add(dep);
       const src = fs.readFileSync(path.join(root, dep), 'utf8');
       const js = await paketle(await envIleDerle(src, define), path.dirname(path.join(root, dep)), dep);
-      await yaz(path.join(app, dep), js);
+      modules.set(path.join(app, dep), js);
       queue.push([dep, js]);
     }
   }
 
-  await yaz(path.join(dist, '_rib', 'index.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'index.js'), 'utf8'));
-  await yaz(path.join(dist, '_rib', 'router.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'router.js'), 'utf8'));
-  await yaz(path.join(dist, '_rib', 'mat.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'mat.js'), 'utf8'));
+  for (const file of RUNTIME_FILES) {
+    modules.set(path.join(dist, '_rib', file), fs.readFileSync(path.join(RUNTIME_DIR, file), 'utf8'));
+  }
+  const entries = [...modules];
+  // esbuild bağımsız modülleri paralel küçültür. Büyük projelerde iş sayısı sınırlı kalır.
+  for (let i = 0; i < entries.length; i += 16) {
+    const batch = entries.slice(i, i + 16);
+    const output = await Promise.all(batch.map(([, js]) => minifyJs(js)));
+    for (const [j, [out, js]] of batch.entries()) {
+      hamBoyut += Buffer.byteLength(js);
+      kucukBoyut += Buffer.byteLength(output[j]);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, output[j]);
+    }
+  }
   const project = scanPages(root);
   const pageUrl = (rel) => taban + '/_rib/app/' + rel + '.js';
   fs.writeFileSync(path.join(dist, '_rib', 'routes.js'), await minifyJs(routesModule(project, pageUrl)));
@@ -266,7 +274,7 @@ export async function derle(root, opts = {}) {
   // darkrib CSS (içerik özetli ad: sonsuza kadar önbelleklenebilir)
   let cssHref = null, cssBoyut = 0;
   if (config.darkrib) {
-    const css = await darkribCss(root, config, { minify: true });
+    const css = await darkribCss(root, config, { minify: true, taban });
     const h = crypto.createHash('sha1').update(css).digest('hex').slice(0, 8);
     const cssYol = `/_rib/darkrib.${h}.css`;
     cssHref = taban + cssYol;
@@ -300,7 +308,7 @@ export async function derle(root, opts = {}) {
   fs.writeFileSync(path.join(dist, '404.html'), nf.html);
 
   const gz = (f) => zlib.gzipSync(fs.readFileSync(f)).length;
-  const rt = gz(path.join(dist, '_rib', 'index.js')) + gz(path.join(dist, '_rib', 'router.js'));
+  const rt = ['index.js', 'router.js', 'motion.js'].reduce((size, file) => size + gz(path.join(dist, '_rib', file)), 0);
   const kb = (n) => (n / 1024).toFixed(1) + ' KB';
   log(`${count} bileşen derlendi, ${written.length} sayfa önceden oluşturuldu: ${written.join(', ')}`);
   log(`JS küçültüldü: ${kb(hamBoyut)} → ${renk(36, kb(kucukBoyut))}`);

@@ -1,0 +1,11 @@
+<article class="reading">
+  <h1>Server-rendered result</h1>
+  <p class="lede">The Rust router matched the URL and rendered the template with request data.</p>
+  <dl class="request-values">
+    <div><dt>Route parameter</dt><dd><code>{params.name}</code></dd></div>
+    <div><dt>Project name</dt><dd>{#if query.name}{query.name}{:else}Not provided{/if}</dd></div>
+    {#if query.environment}<div><dt>Environment</dt><dd>{query.environment}</dd></div>{/if}
+    <div><dt>Static output</dt><dd>{#if query.static}Requested{:else}Not requested{/if}</dd></div>
+  </dl>
+  <Button href="/ui">Back to the UI kit</Button>
+</article>

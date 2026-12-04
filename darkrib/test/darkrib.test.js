@@ -78,6 +78,9 @@ test('Liquid Glass ve yazı tipi', () => {
   icerir(f, '--dr-font-sans:"Poppins",');
   icerir(f, '--dr-ls:0.35');
   if ((f.match(/@font-face/g) || []).length !== 4) throw new Error('4 @font-face bekleniyordu');
+  const variable = olustur('p-4', { preflight: false, font: { ad: 'Montserrat', yol: '/fonts/montserrat', agirlikAraligi: '400 700' } });
+  icerir(variable, 'font-weight:400 700;font-display:swap;src:url(/fonts/montserrat.woff2)');
+  if ((variable.match(/@font-face/g) || []).length !== 1) throw new Error('değişken font için tek @font-face bekleniyordu');
   if (olustur('p-4', { preflight: false }).includes('@font-face')) throw new Error('font yokken @font-face üretildi');
 });
 test('küçültme', () => {

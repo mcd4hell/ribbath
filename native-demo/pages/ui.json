@@ -1,0 +1,9 @@
+{
+  "nav_ui": "page",
+  "title": "darkrib UI kit · Ribbath",
+  "routes": [
+    {"path":"/", "output":"HTML", "status":"Static", "tone":"success"},
+    {"path":"/ui", "output":"HTML", "status":"Static", "tone":"success"},
+    {"path":"/patterns/{name}", "output":"HTML", "status":"On request", "tone":""}
+  ]
+}

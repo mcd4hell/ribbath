@@ -1,0 +1,1 @@
+<span class="dr-badge {tone}"><slot /></span>

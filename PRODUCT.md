@@ -4,47 +4,32 @@
 
 ## Platform
 
-web
+Web.
 
 ## Stack
 
-Ribbath (this repo's own compiler + framework) with darkrib (this repo's utility CSS framework). No third-party UI framework.
+Ribbath is a Rust-native compiler and web server for `.rib` templates. The Cargo workspace contains the parser, CSS scoper, native renderer, HTTP server, and browser runtime compiled to WebAssembly. The previous JavaScript framework remains documented during migration.
 
 ## Users
 
-Web developers, Turkish-speaking first and international second (documentation in TR + EN). They build websites and app-like web UIs and want Next.js-style ergonomics with a much smaller, faster runtime.
+Developers building websites, developer portals, and web applications who want file-based routing, server rendering, static export, and control over browser runtime cost.
 
-## Product Purpose
+## Product purpose
 
-- **Ribbath:** a compiled component language (`.rib`) and web framework. File-based routing, SSR, server data loaders, API routes, a dev server and static builds. No virtual DOM.
-- **darkrib:** a Tailwind-compatible utility CSS framework (same class names as Tailwind) that is OLED-dark only and follows iOS / Apple HIG visual conventions. It also ships iOS component classes (`ios-*`). CSS is generated on demand from the classes actually used.
+- **Ribbath** compiles templates, resolves routes, renders request data, and exports static pages.
+- **darkrib** is the component kit and gallery. It demonstrates native form controls, actions, feedback, disclosures, and tables.
 
-Success: a developer who knows Tailwind can style a Ribbath app with darkrib immediately, and the result looks and feels like a native dark-mode iOS app on a phone.
+## Brand commitments
 
-## Positioning
+Use the names Ribbath and darkrib. The new interface and primary documentation are in English. The darkrib gallery uses self-hosted Montserrat and light, dark, and system themes.
 
-The compiler resolves reactivity at build time with bitmask dependency tracking, so updates touch only the dependent DOM nodes. The client runtime plus router is about 4.6 KB gzip. darkrib is dark-first by design (true #000 backgrounds for OLED), not a light framework with a dark variant.
+## Evidence
 
-## Capabilities and Constraints
+The [request-time SSR benchmark](bench/README.md) documents the measured workload, versions, throughput, latency, and response sizes. Design decisions are recorded in [DESIGN.md](DESIGN.md).
 
-- Class names must match Tailwind's naming so existing knowledge transfers. iOS-specific additions are new names (`ios-*`, `material-*`, `*-safe`, iOS text styles). They never rename Tailwind's classes.
-- OLED dark only: there is no light theme.
-- Keywords and CLI commands are in Turkish (`gelistir`, `derle`, `baslat`). English aliases exist (`dev`, `build`, `start`).
-- Public open-source repository on GitHub (account mcd4hell, repo `ribbath`).
+## Product principles
 
-## Brand Commitments
-
-- Names: "Ribbath" (framework/language) and "darkrib" (CSS framework, lowercase).
-- Look and feel binding from the user: iOS / iPhone style, OLED dark, "a Tailwind copy".
-
-## Evidence on Hand
-
-- Measured: client runtime + router 4.6 KB gzip, example build in about 65 ms, local SSR responses about 3 ms. No public benchmarks against other frameworks exist yet; do not claim comparisons.
-- No users, testimonials or adoption numbers exist. Do not fabricate them.
-
-## Product Principles
-
-1. Ship less JavaScript: every runtime byte must earn its place.
-2. Familiar over novel for APIs: Tailwind class names, Svelte-like template syntax.
-3. Native feel on the phone: iOS conventions over generic web conventions.
-4. Server-first output: pages arrive as real HTML.
+1. Deliver HTML on the first response.
+2. Keep routing and compiling native.
+3. Use browser-native controls where they meet the interaction need.
+4. Tie performance claims to reproducible workloads.

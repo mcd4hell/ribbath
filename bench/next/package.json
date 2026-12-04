@@ -1,0 +1,6 @@
+{
+  "name": "ribbath-next-benchmark",
+  "private": true,
+  "scripts": { "build": "next build" },
+  "dependencies": { "next": "16.5.0", "react": "19.3.1", "react-dom": "19.3.1" }
+}

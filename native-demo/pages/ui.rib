@@ -1,0 +1,111 @@
+<div class="kit-layout">
+  <aside class="kit-index">
+    <nav aria-label="Component sections">
+      <a href="#actions">Actions</a>
+      <a href="#fields">Form fields</a>
+      <a href="#reactivity">Reactive controls</a>
+      <a href="#feedback">Feedback</a>
+      <a href="#details">Disclosure</a>
+      <a href="#table">Table</a>
+    </nav>
+  </aside>
+  <article class="kit-content">
+    <header class="kit-heading">
+      <h1>darkrib UI kit</h1>
+      <p class="lede">Try HTML components in light and dark themes. Use an example, then open its <code>.rib</code> source.</p>
+    </header>
+
+    <section class="kit-section" id="actions">
+      <div class="section-heading"><h2>Actions</h2><p>Navigation links and form buttons share the same visual styles.</p></div>
+      <div class="sample">
+        <div class="action-row">
+          <Button href="/patterns" tone="primary">Open patterns</Button>
+          <Button href="/">Back to overview</Button>
+          <Button type="button" disabled>Awaiting release</Button>
+        </div>
+        <details class="source"><summary>View source</summary><pre><code>&lt;Button href="/patterns" tone="primary"&gt;
+  Open patterns
+&lt;/Button&gt;</code></pre></details>
+      </div>
+    </section>
+
+    <section class="kit-section" id="fields">
+      <div class="section-heading"><h2>Form fields</h2><p>Labels, native validation and keyboard behavior work together.</p></div>
+      <div class="sample">
+        <form class="demo-form" action="/patterns/form">
+          <div class="form-grid">
+            <label class="dr-field">Project name <input name="name" placeholder="e.g. documentation" required maxlength="60" /></label>
+            <label class="dr-field">Environment <select name="environment"><option>Development</option><option>Preview</option><option>Production</option></select></label>
+          </div>
+          <fieldset class="check-group"><legend>Build option</legend><label><input type="checkbox" name="static" value="yes" /> Generate static output</label></fieldset>
+          <div class="action-row"><Button type="submit" tone="primary" disabled={static_build}>Show request</Button><Button type="reset">Reset</Button></div>
+          {#if static_build}<p>Run the demo on the Rust server to see the submitted values.</p>{/if}
+        </form>
+      </div>
+    </section>
+
+    <section class="kit-section" id="reactivity">
+      <div class="section-heading"><h2>Reactive controls</h2><p>Adjust the worker pool or its batch size. The estimate follows both values.</p></div>
+      <div class="sample" state:workers={2} state:batch={4}>
+        <div class="worker-plan">
+          <div class="worker-controls">
+            <fieldset class="stepper">
+              <legend>Workers</legend>
+              <button class="dr-button" aria-label="Remove a worker" on:click={workers = workers - 1} bind:disabled={workers <= 1}>−</button>
+              <output aria-label="Workers" bind:text={workers}></output>
+              <button class="dr-button" aria-label="Add a worker" on:click={workers = workers + 1} bind:disabled={workers >= 8}>+</button>
+            </fieldset>
+            <fieldset class="stepper">
+              <legend>Tasks per worker</legend>
+              <button class="dr-button" aria-label="Reduce the batch size" on:click={batch = batch - 1} bind:disabled={batch <= 1}>−</button>
+              <output aria-label="Tasks per worker" bind:text={batch}></output>
+              <button class="dr-button" aria-label="Increase the batch size" on:click={batch = batch + 1} bind:disabled={batch >= 16}>+</button>
+            </fieldset>
+          </div>
+          <div class="worker-estimate">
+            <span>Tasks per batch</span>
+            <output aria-label="Tasks per batch" bind:text={workers * batch}></output>
+          </div>
+        </div>
+        <noscript><p>Enable JavaScript to load the WebAssembly controls.</p></noscript>
+        <details class="source"><summary>View reactive source</summary><pre><code>&lt;div state:workers=&#123;2&#125; state:batch=&#123;4&#125;&gt;
+  &lt;button on:click=&#123;workers = workers + 1&#125;&gt;Add worker&lt;/button&gt;
+  &lt;output bind:text=&#123;workers * batch&#125;&gt;&lt;/output&gt;
+&lt;/div&gt;</code></pre></details>
+      </div>
+    </section>
+
+    <section class="kit-section" id="feedback">
+      <div class="section-heading"><h2>Feedback</h2><p>Badges show status at a glance. Notices provide context.</p></div>
+      <div class="sample state-sample">
+        <div class="action-row"><Badge tone="success">Ready</Badge><Badge tone="warning">Pending</Badge><Badge tone="error">Error</Badge><Badge>Draft</Badge></div>
+        <Notice tone="success" title="Template verified">The route and its component dependencies are ready to build.</Notice>
+      </div>
+    </section>
+
+    <section class="kit-section" id="details">
+      <div class="section-heading"><h2>Disclosure</h2><p>Expand a question to see the answer.</p></div>
+      <div class="sample detail-list">
+        <details><summary>What is a route parameter?</summary><p><code>/patterns/form</code> sets <code>params.name</code> to <code>form</code>.</p></details>
+        <div class="animated-detail" state:open={0}>
+          <button id="static-output-toggle" class="detail-toggle" aria-controls="static-output-detail" bind:expanded={open} on:click={open = 1 - open}>
+            Where is the static output?
+          </button>
+          <div id="static-output-detail" bind:visible={open} motion:enter="reveal" motion:exit="reveal" motion:duration={180} motion:exit-duration={120}>
+            <p><code>rib build native-demo</code> writes HTML and assets to <code>native-demo/dist/</code>.</p>
+          </div>
+          <noscript><p><code>rib build native-demo</code> writes HTML and assets to <code>native-demo/dist/</code>.</p></noscript>
+        </div>
+      </div>
+    </section>
+
+    <section class="kit-section" id="table">
+      <div class="section-heading"><h2>Table</h2><p>Header cells define the meaning of each column and row.</p></div>
+      <div class="sample table-sample">
+        <table><caption>Example routes</caption><thead><tr><th scope="col">Route</th><th scope="col">Output</th><th scope="col">Status</th></tr></thead><tbody>
+          {#each routes as route}<tr><th scope="row"><code>{route.path}</code></th><td>{route.output}</td><td><Badge tone={route.tone}>{route.status}</Badge></td></tr>{/each}
+        </tbody></table>
+      </div>
+    </section>
+  </article>
+</div>

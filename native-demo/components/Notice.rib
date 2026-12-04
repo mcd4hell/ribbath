@@ -1,0 +1,4 @@
+<aside class="dr-notice {tone}">
+  <strong>{title}</strong>
+  <div><slot /></div>
+</aside>

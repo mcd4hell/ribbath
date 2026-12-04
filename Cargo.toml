@@ -1,0 +1,15 @@
+[workspace]
+members = ["rust/rib-state", "rust/rib-core", "rust/rib-web", "rust/rib-browser"]
+resolver = "3"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[profile.browser]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

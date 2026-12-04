@@ -1,0 +1,80 @@
+{
+  "host": {
+    "os": "win32 10.0.26200",
+    "cpu": "AMD Ryzen 5 5600 6-Core Processor              ",
+    "node": "v26.5.0",
+    "executable": "rib.exe"
+  },
+  "rounds": 5,
+  "concurrency": 8,
+  "warmup": 160,
+  "measuredPerRound": 1200,
+  "summary": {
+    "Ribbath": {
+      "requestsPerSecond": 2517.31,
+      "p95Ms": 14.78,
+      "responseBytes": 386
+    },
+    "Next.js": {
+      "requestsPerSecond": 546.4,
+      "p95Ms": 24.76,
+      "responseBytes": 6223
+    }
+  },
+  "trials": {
+    "Ribbath": [
+      {
+        "requestsPerSecond": 3106.284635073681,
+        "p95Ms": 10.637899999999945,
+        "responseBytes": 386
+      },
+      {
+        "requestsPerSecond": 1088.5488201899686,
+        "p95Ms": 15.772600000000239,
+        "responseBytes": 386
+      },
+      {
+        "requestsPerSecond": 1543.0362452784698,
+        "p95Ms": 15.80119999999988,
+        "responseBytes": 386
+      },
+      {
+        "requestsPerSecond": 2517.3096504841346,
+        "p95Ms": 14.783699999999953,
+        "responseBytes": 386
+      },
+      {
+        "requestsPerSecond": 2604.665215868136,
+        "p95Ms": 13.600000000002183,
+        "responseBytes": 386
+      }
+    ],
+    "Next.js": [
+      {
+        "requestsPerSecond": 451.361034062111,
+        "p95Ms": 28.54950000000008,
+        "responseBytes": 6223
+      },
+      {
+        "requestsPerSecond": 565.1509553523681,
+        "p95Ms": 20.295900000000074,
+        "responseBytes": 6223
+      },
+      {
+        "requestsPerSecond": 576.4692459662162,
+        "p95Ms": 19.88169999999991,
+        "responseBytes": 6223
+      },
+      {
+        "requestsPerSecond": 546.4015089424066,
+        "p95Ms": 24.764999999999418,
+        "responseBytes": 6223
+      },
+      {
+        "requestsPerSecond": 383.63950163310545,
+        "p95Ms": 36.87390000000232,
+        "responseBytes": 6223
+      }
+    ]
+  }
+}

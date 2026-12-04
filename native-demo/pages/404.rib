@@ -1,0 +1,5 @@
+<article class="reading">
+  <h1>Page not found</h1>
+  <p class="lede">The address may have changed. You can continue from the overview.</p>
+  <Button href="/" tone="primary">Back to overview</Button>
+</article>

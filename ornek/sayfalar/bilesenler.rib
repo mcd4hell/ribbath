@@ -201,8 +201,8 @@
   </Bolum>
 
   {#if uyari}
-    <div class="ios-backdrop" on:click={() => (uyari = false)}></div>
-    <div class="ios-alert" role="alertdialog" aria-modal="true" aria-labelledby="uyari-baslik">
+    <div class="ios-backdrop" data-rib-motion on:click={() => (uyari = false)} transition:fade={{ duration: 150 }}></div>
+    <div class="ios-alert" data-rib-motion role="alertdialog" aria-modal="true" aria-labelledby="uyari-baslik" transition:scale={{ start: 0.95, duration: 190, out: { duration: 120 } }}>
       <h2 id="uyari-baslik" class="ios-alert-title">Clear cache?</h2>
       <p class="ios-alert-message">Compiled pages will be rebuilt on the next request.</p>
       <div class="ios-alert-actions">
@@ -213,8 +213,8 @@
   {/if}
 
   {#if sayfa}
-    <div class="ios-backdrop" on:click={() => (sayfa = false)}></div>
-    <div class="ios-sheet md:right-auto md:left-1/2 md:w-[32rem] md:-translate-x-1/2" role="dialog" aria-modal="true" aria-labelledby="sayfa-baslik">
+    <div class="ios-backdrop" data-rib-motion on:click={() => (sayfa = false)} transition:fade={{ duration: 150 }}></div>
+    <div class="ios-sheet md:right-auto md:left-1/2 md:w-[32rem] md:-translate-x-1/2" data-rib-motion role="dialog" aria-modal="true" aria-labelledby="sayfa-baslik" transition:fly={{ y: '100%', opacity: 0.35, duration: 245, out: { duration: 170 } }}>
       <div class="ios-grabber"></div>
       <div class="flex items-center justify-between px-4 pb-4">
         <span class="w-16"></span>

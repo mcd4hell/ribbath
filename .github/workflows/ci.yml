@@ -37,12 +37,12 @@ jobs:
           node -e "
           const fs=require('fs'),z=require('zlib');
           const g=f=>z.gzipSync(fs.readFileSync(f)).length;
-          console.log('runtime+router gzip:', (g('ornek/dist/_rib/index.js')+g('ornek/dist/_rib/router.js'))+' B');
+          console.log('runtime+router+motion gzip:', (g('ornek/dist/_rib/index.js')+g('ornek/dist/_rib/router.js')+g('ornek/dist/_rib/motion.js'))+' B');
           console.log('math engine gzip:', g('ornek/dist/_rib/mat.js')+' B');
           "
 
   rust:
-    name: rust core parity
+    name: native framework and parser parity
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,14 +51,31 @@ jobs:
           node-version: '22'
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust/rib-core
-      - name: cargo test
-        working-directory: rust/rib-core
-        run: cargo test --release
+      - run: cargo test --workspace --locked
+      - run: cargo build --workspace --locked --release
+      - name: check native templates and prefixed static export
+        run: |
+          target/release/rib check native-demo
+          target/release/rib build native-demo --base /ribbath
+          test -f native-demo/dist/ui/index.html
+          grep -q '/ribbath/darkrib.css' native-demo/dist/ui/index.html
+      - name: test native server and export in Chrome
+        env:
+          CHROME_YOLU: /usr/bin/google-chrome
+        run: |
+          target/release/rib start native-demo --base /ribbath --listen 127.0.0.1:3110 > /tmp/rib-native.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:3110/ribbath/ > /dev/null; then break; fi
+            sleep 0.5
+          done
+          curl -fs http://127.0.0.1:3110/ribbath/ > /dev/null || { cat /tmp/rib-native.log; exit 1; }
+          node test/native-browser.mjs http://127.0.0.1:3110/ribbath
+          node test/native-browser.mjs --static
       - run: npm ci
       - name: JS ↔ Rust cross-check
-        run: node test/rust-cross-check.mjs rust/rib-core/target/release/rib-core
+        run: node test/rust-cross-check.mjs target/release/rib-core
 
   e2e:
     name: browser e2e

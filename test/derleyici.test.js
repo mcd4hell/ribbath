@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { compile } from '../src/compiler/index.js';
 import { scopeCss } from '../src/compiler/css.js';
-import { ribFiles, compileClient, compileSsrAll, scanPages, matchPage, hasBareImport, esbuildIstemci, loadEnv, envTanimlari, envIleDerle } from '../src/server/proje.js';
+import { ribFiles, compileClient, compileSsrAll, scanPages, matchPage, renderDocument, hasBareImport, esbuildIstemci, loadEnv, envTanimlari, envIleDerle } from '../src/server/proje.js';
 
 const ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
 const ORNEK = path.join(ROOT, 'ornek');
@@ -112,7 +112,22 @@ await test('sayfalar sunucuda HTML olarak oluşturulur', async () => {
   ok(full.includes('<nav') && full.includes('Merhaba Ribbath'), full);
   const index = (await imp('sayfalar/index.rib')).default.render({}, css);
   ok(index.includes('Learn Ribbath') && index.includes('1 left'), 'store değeri SSR çıktısında yok: ' + index.slice(0, 400));
-  ok(index.includes('ios-spinner'), '{#await} bekleme dalı SSR çıktısında yok');
+  ok(index.includes('Fetch server time') && !index.includes('ios-spinner'), 'sunucu saati ilk istekte boşta olmalı');
+});
+
+await test('paralel SSR her isteğin başlığını ve aktif rotasını korur', async () => {
+  const ssrDir = path.join(tmp, 'ssr');
+  const pageUrl = (rel) => '/' + rel;
+  const concurrency = ['/mat', '/bilesenler', '/blog', '/'];
+  const results = await Promise.all(concurrency.map((route) => renderDocument({
+    ssrDir, project, pageUrl, url: new URL(route, 'http://localhost'),
+  })));
+  for (const [i, { html, status }] of results.entries()) {
+    const route = concurrency[i];
+    const title = ['Math · Ribbath', 'Components · darkrib', 'Blog · Ribbath', 'Ribbath — a compiled web language'][i];
+    ok(status === 200 && html.includes(`<title>${title}</title>`), `yanlış sayfa başlığı: ${route}`);
+    ok(html.includes(`href="${route}"`) && html.match(/<a[^>]*aria-current="page"[^>]*>/g)?.some((link) => link.includes(`href="${route}"`)), `yanlış aktif bağlantı: ${route}`);
+  }
 });
 
 await test('use:aksiyon aksiyonu $$act ile bağlanır', () => {
@@ -147,6 +162,17 @@ await test('animate: anahtarlı listede FLIP bayrağı açar', () => {
   const { js } = compile(src);
   ok(/,\s*true\);/.test(js), 'FLIP bayragi $$eachK icin gecmedi');
   ok(!/animate:/.test(js), 'animate: çıktıya sızdı');
+});
+
+await test('animasyon parametreleri çıkış için güncellenir, giriş tekrar başlamaz', () => {
+  const { js } = compile('<script>let ms = 200;</script><div transition:fly={{duration: ms}}><slot /></div>');
+  ok(/\$\$trans\([^\n]+, "both", false\)/.test(js), 'parametre güncellemesi yeniden giriş yapıyor');
+  ok(/\$\$rm\([^,]+, \(\) => \{ [^}]+\.d\(\);/.test(js), 'slot temizliği çıkışı beklemiyor');
+});
+
+await test('animate: özel FLIP işlevi ve parametreleri hedef öğeye bağlanır', () => {
+  const { js } = compile('<script>const reorder = () => ({}); let rows = [];</script>{#each rows as row (row.id)}<i>decor</i><b animate:reorder={{ duration: row.ms }}>{row.id}</b>{/each}');
+  ok(/\$\$move\([^,]+, reorder, \(\) => \(\{ duration: row.ms \}\)\)/.test(js), 'FLIP hedefi veya ayarları eksik');
 });
 
 await test('bind:group radio ve checkbox gruplarını bağlar', () => {

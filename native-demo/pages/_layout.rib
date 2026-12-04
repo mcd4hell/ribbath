@@ -1,0 +1,39 @@
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <link rel="icon" href="/ribbath.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/darkrib.css" />
+    {#if has_scoped_css}<link rel="stylesheet" href="/_rib/scoped.css" />{/if}
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/" aria-label="Ribbath home" data-rib-link>
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M5 19V5h8a4 4 0 0 1 0 8H5m7 0 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="round" /></svg></span>
+          Ribbath
+        </a>
+        <nav class="topnav" aria-label="Main navigation" data-rib-nav>
+          <a href="/" aria-current={nav_home} data-rib-link>Overview</a>
+          <a href="/ui" aria-current={nav_ui} data-rib-link>UI kit</a>
+          <a href="/patterns" aria-current={nav_patterns} data-rib-link>Patterns</a>
+        </nav>
+        <fieldset class="theme-control">
+          <legend class="visually-hidden">Color theme</legend>
+          <label><input type="radio" id="theme-auto" name="theme" checked /><span>System</span></label>
+          <label><input type="radio" id="theme-light" name="theme" /><span>Light</span></label>
+          <label><input type="radio" id="theme-dark" name="theme" /><span>Dark</span></label>
+        </fieldset>
+      </div>
+    </header>
+    <main id="content" class="site-main" tabindex="-1" data-rib-outlet motion:enter="fade" motion:duration={155}><slot /></main>
+    <footer class="site-footer">
+      <span>Ribbath · MIT</span>
+      <a href="https://github.com/mcd4hell/ribbath">GitHub</a>
+    </footer>
+  </body>
+</html>

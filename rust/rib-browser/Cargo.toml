@@ -1,0 +1,42 @@
+[package]
+name = "rib-browser"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+motion = [
+    "dep:js-sys",
+    "dep:wasm-bindgen-futures",
+    "web-sys/Animation",
+    "web-sys/AnimationPlayState",
+    "web-sys/CssStyleDeclaration",
+    "web-sys/MediaQueryList",
+]
+navigation = [
+    "motion",
+    "web-sys/AbortController",
+    "web-sys/AbortSignal",
+    "web-sys/DomParser",
+    "web-sys/Headers",
+    "web-sys/History",
+    "web-sys/HtmlAnchorElement",
+    "web-sys/HtmlElement",
+    "web-sys/Location",
+    "web-sys/MouseEvent",
+    "web-sys/RequestInit",
+    "web-sys/Response",
+    "web-sys/ScrollRestoration",
+    "web-sys/SupportedType",
+    "web-sys/Url",
+]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rib-state = { path = "../rib-state" }
+js-sys = { version = "=0.3.107", optional = true }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = { version = "=0.4.80", optional = true }
+web-sys = { version = "=0.3.107", features = ["Document", "Element", "Event", "EventTarget", "Node", "NodeList", "Window"] }

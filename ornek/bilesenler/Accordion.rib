@@ -16,10 +16,10 @@
         on:click={() => toggle(i)}
       >
         <span class="ios-cell-title">{it.title}</span>
-        <span class="text-label-3 transition-transform" class:rotate-180={openIndex === i}>⌄</span>
+        <span class="text-label-3 transition-transform motion-reduce:transition-none" class:rotate-180={openIndex === i} aria-hidden="true">⌄</span>
       </button>
       {#if openIndex === i}
-        <p class="pb-4 text-subheadline text-label-2" transition:slide={{ duration: 160 }}>{it.body}</p>
+        <p class="pb-4 text-subheadline text-label-2" transition:reveal={{ duration: 175, out: { duration: 110 } }}>{it.body}</p>
       {/if}
     </div>
   {/each}

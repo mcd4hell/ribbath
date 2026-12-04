@@ -1,0 +1,4 @@
+title = "Ribbath"
+lang = "en"
+description = "The Rust-native Ribbath web framework and darkrib component kit."
+browser_navigation = true
