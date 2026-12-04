@@ -1,5 +1,5 @@
 // Sunucu tarafı render yardımcıları: bileşenler HTML dizesi üretir.
-export { $$ne, $$s, $$sub } from './index.js';
+export { $$ne, $$s, $$sub, $$yol } from './index.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const $$esc = (v) => (v == null ? '' : String(v).replace(/[&<>"']/g, (c) => ESC[c]));

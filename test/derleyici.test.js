@@ -235,6 +235,24 @@ await test('sunucu (SSR) modunda process shim eklenmez', async () => {
   ok(out.includes('process.env.RIB_A'), 'SSR process.env çalışma zamanında kalmalı');
 });
 
+await test('taban (basePath): statik href/src öneklenir, dış bağlantı değişmez', () => {
+  const src = `<a href="/mat">m</a><img src="/x.png"><a href="https://x/y">d</a><a href="#a">h</a>`;
+  const dom = compile(src, { taban: '/ribbath' }).js;
+  ok(dom.includes('/ribbath/mat'), 'statik href öneklenmedi');
+  ok(dom.includes('/ribbath/x.png'), 'src öneklenmedi');
+  ok(dom.includes('https://x/y'), 'dış bağlantı değişti');
+  ok(dom.includes('#a'), 'çapa değişti');
+  const ssr = compile(src, { generate: 'ssr', taban: '/ribbath' }).js;
+  ok(ssr.includes('/ribbath/mat'), 'SSR href öneklenmedi');
+  const off = compile(src).js;
+  ok(off.includes('/mat') && !off.includes('/ribbath'), 'taban boşken değişmemeli');
+});
+
+await test('taban: dinamik href çalışma zamanında $$yol ile öneklenir', () => {
+  const { js } = compile(`<script>let u = '/a';</script><a href={u}>x</a>`, { taban: '/ribbath' });
+  ok(js.includes('$$yol('), 'dinamik href $$yol ile sarılmadı');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`);
 process.exit(kaldi ? 1 : 0);

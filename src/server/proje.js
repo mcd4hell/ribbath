@@ -13,7 +13,14 @@ export async function loadConfig(root) {
   const file = ['rib.config.js', 'rib.config.mjs'].map((f) => path.join(root, f)).find((f) => fs.existsSync(f));
   let user = {};
   if (file) user = (await import(pathToFileURL(file).href + `?t=${fs.statSync(file).mtimeMs}`)).default || {};
-  return { baslik: 'Ribbath', dil: 'tr', darkrib: false, ...user };
+  return { baslik: 'Ribbath', dil: 'tr', darkrib: false, taban: '', ...user };
+}
+
+/** URL tabanını (basePath) istek yolundan ayıklar. */
+export function stripTaban(pathname, taban) {
+  taban = String(taban || '').replace(/\/+$/, '');
+  if (!taban) return pathname;
+  return pathname === taban || pathname.startsWith(taban + '/') ? pathname.slice(taban.length) || '/' : pathname;
 }
 
 /** darkrib CSS'i: projedeki tüm .rib/.js/.html dosyalarındaki sınıflardan üretilir */
@@ -126,12 +133,14 @@ export function matchPage(pages, pathname) {
 }
 
 /** İstemci derlemesi. build=true ise .rib importları .rib.js olur. */
-export function compileClient(root, rel, { build = false } = {}) {
+export function compileClient(root, rel, { build = false, taban = '' } = {}) {
   const src = fs.readFileSync(path.join(root, rel), 'utf8');
+  const t = String(taban || '').replace(/\/+$/, '');
   return compile(src, {
     filename: rel,
     generate: 'dom',
-    resolveImport: (s) => (s === 'ribbath' ? '/_rib/index.js' : s === 'ribbath/router' ? '/_rib/router.js' : s === 'ribbath/mat' ? '/_rib/mat.js' : build && s.endsWith('.rib') ? s + '.js' : s),
+    taban: t,
+    resolveImport: (s) => (s === 'ribbath' ? `${t}/_rib/index.js` : s === 'ribbath/router' ? `${t}/_rib/router.js` : s === 'ribbath/mat' ? `${t}/_rib/mat.js` : build && s.endsWith('.rib') ? s + '.js' : s),
   }).js;
 }
 
@@ -238,15 +247,17 @@ export async function esbuildIstemci(icerik, resolveDir, define = null) {
 
 /** Tüm .rib dosyalarını SSR modülü olarak outDir içine yazar. env verilirse
  *  import.meta.env.* sabitlenir (process.env sunucuda çalışma zamanında kalır). */
-export async function compileSsrAll(root, outDir, { env = null } = {}) {
+export async function compileSsrAll(root, outDir, { env = null, taban = '' } = {}) {
   fs.rmSync(outDir, { recursive: true, force: true });
   const define = env ? envTanimlari(env, { prod: true, processEnv: false }) : null;
+  const t = String(taban || '').replace(/\/+$/, '');
   for (const rel of ribFiles(root)) {
     const src = fs.readFileSync(path.join(root, rel), 'utf8');
     const srcDir = path.dirname(path.join(root, rel));
     const { js } = compile(src, {
       filename: rel,
       generate: 'ssr',
+      taban: t,
       resolveImport: (s) => {
         if (s === 'ribbath') return pathToFileURL(path.join(RUNTIME_DIR, 'index.js')).href;
         if (s === 'ribbath/ssr') return pathToFileURL(path.join(RUNTIME_DIR, 'ssr.js')).href;
@@ -278,10 +289,13 @@ export async function loadPageData(ssrDir, page, ctx) {
  * Bir sayfayı sunucuda HTML'e çevirir.
  * ssrDir null ise yalnızca istemci kabuğu üretilir.
  */
-export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev = false, onError, config = {}, cssHref = null }) {
-  const hit = matchPage(project.pages, url.pathname);
+export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev = false, onError, config = {}, cssHref = null, taban = '' }) {
+  const T = String(taban || '').replace(/\/+$/, '');
+  const yol = (p) => (p && !/^(?:[a-z]+:)?\/\//i.test(p) && p.startsWith('/') ? T + p : p);
+  const rota = stripTaban(url.pathname, T);
+  const hit = matchPage(project.pages, rota);
   let body = '', styles = '', title = config.baslik || 'Ribbath', status = hit ? 200 : 404, veri;
-  const preload = ['/_rib/index.js', '/_rib/router.js', '/_rib/routes.js'];
+  const preload = [`${T}/_rib/index.js`, `${T}/_rib/router.js`, `${T}/_rib/routes.js`];
   if (hit) preload.push(pageUrl(hit.page.rel));
   else if (project.notFound) preload.push(pageUrl(project.notFound));
   if (project.layout) preload.push(pageUrl(project.layout));
@@ -320,17 +334,19 @@ export async function renderDocument({ ssrDir, project, url, istek, pageUrl, dev
   // kendi barındırılan yazı tipi: gövde ağırlığını önden yükle (düzen kayması olmasın)
   const font = dark && typeof config.darkrib === 'object' && config.darkrib.font?.yol ? config.darkrib.font : null;
   const fontPreload = font ? [400, 600].filter((w) => (font.agirliklar || [400, 500, 600, 700]).includes(w))
-    .map((w) => `<link rel="preload" href="${escHtml(`${font.yol}-${w}-latin.woff2`)}" as="font" type="font/woff2" crossorigin>`).join('') : '';
+    .map((w) => `<link rel="preload" href="${escHtml(yol(`${font.yol}-${w}-latin.woff2`))}" as="font" type="font/woff2" crossorigin>`).join('') : '';
+  const tabanScript = T ? `<script>globalThis.__ribTaban=${safeJson(T)};</script>` : '';
   const html = `<!doctype html>
 <html lang="${escHtml(config.dil || 'tr')}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script type="importmap">{"imports":{"ribbath":"/_rib/index.js","ribbath/router":"/_rib/router.js","ribbath/mat":"/_rib/mat.js"}}</script>
+<script type="importmap">{"imports":{"ribbath":"${T}/_rib/index.js","ribbath/router":"${T}/_rib/router.js","ribbath/mat":"${T}/_rib/mat.js"}}</script>
+${tabanScript}
 <title>${escHtml(title)}</title>
 ${dark ? '<meta name="color-scheme" content="dark">\n<meta name="theme-color" content="#000000">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">' : ''}
 ${config.aciklama ? `<meta name="description" content="${escHtml(config.aciklama)}">` : ''}
-<link rel="icon" href="${escHtml(config.ikon || 'data:,')}">
+<link rel="icon" href="${escHtml(yol(config.ikon || 'data:,'))}">
 ${fontPreload}
 ${cssHref ? `<link rel="stylesheet" href="${escHtml(cssHref)}">` : ''}
 ${preload.map((p) => `<link rel="modulepreload" href="${escHtml(p)}">`).join('\n')}
@@ -339,8 +355,8 @@ ${styles}
 <body>
 <div id="app">${body}</div>
 ${veri !== undefined ? `<script id="__rib_veri" type="application/json">${safeJson({ veri })}</script>` : ''}
-<script type="module">import { start } from "/_rib/router.js"; import r from "/_rib/routes.js"; start(r, { dev: ${dev ? 'true' : 'false'} });</script>
-${dev ? `<script>new EventSource("/_rib/olaylar").onmessage = () => location.reload();</script>` : ''}
+<script type="module">import { start } from "${T}/_rib/router.js"; import r from "${T}/_rib/routes.js"; start(r, { dev: ${dev ? 'true' : 'false'} });</script>
+${dev ? `<script>new EventSource("${T}/_rib/olaylar").onmessage = () => location.reload();</script>` : ''}
 </body>
 </html>`;
   return { html, status, veri };

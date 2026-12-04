@@ -30,6 +30,23 @@ npm run dev      # http://localhost:3000 (the ornek/ project)
 | `rib baslat [dir]` · `rib start` | production server: `dist/` + SSR + `api/` |
 | `rib yeni <dir>` · `rib new` | new project from the example |
 
+Add `--port=4000` to change the port and `--taban=/ribbath` to serve the app from a sub-path (see [Deploying under a sub-path](#deploying-under-a-sub-path)).
+
+## Deploying under a sub-path
+
+Static hosting often puts a site under a prefix — GitHub Pages serves a project at `/<repo>/`. Set `taban` (base path) in `rib.config.js` or pass `--taban`:
+
+```
+node bin/rib.js derle ornek --taban=/ribbath
+```
+
+The build then prefixes every asset, import map entry and pre-rendered `href`/`src`, and emits `globalThis.__ribTaban` so the router strips the prefix from `location` (so `$konum.pathname` stays `/mat`, like Next.js `basePath`). No server needed — `test/dist-statik.mjs` proves the output runs from a plain file server, with and without a prefix:
+
+```
+node test/dist-statik.mjs                 # root
+$env:TABAN='/ribbath'; node test/dist-statik.mjs   # sub-path
+```
+
 ## Project structure
 
 ```

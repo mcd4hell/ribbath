@@ -207,6 +207,12 @@ function __ribRm(n) { if (n.parentNode) n.parentNode.removeChild(n); }
 export const $$s = (v) => (v == null ? '' : '' + v);
 export const $$num = (v) => (v === '' ? null : +v);
 export const $$cls = (v, sc) => (v == null || v === false ? sc : sc ? v + ' ' + sc : '' + v);
+/** URL tabanı (basePath) — kök-göreli yolları önekler. Sunucu belgeye globalThis.__ribTaban yazar. */
+export const $$yol = (v) => {
+  if (v == null || typeof v !== 'string' || !v.startsWith('/') || v.startsWith('//')) return v;
+  const t = globalThis.__ribTaban ? String(globalThis.__ribTaban).replace(/\/+$/, '') : '';
+  return !t || v === t || v.startsWith(t + '/') ? v : t + v;
+};
 export const $$ne = (a, b) => a !== b || (a !== null && typeof a === 'object') || typeof a === 'function';
 
 export function $$st(t, v) {

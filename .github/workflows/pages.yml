@@ -1,0 +1,55 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: build the example site under /ribbath
+        run: node bin/rib.js derle ornek --taban=/ribbath
+      - name: disable Jekyll (keep _rib/, dotfiles)
+        run: touch ornek/dist/.nojekyll
+      - name: assert asset paths are prefixed
+        run: |
+          node -e "
+          const fs=require('fs');
+          const html=fs.readFileSync('ornek/dist/index.html','utf8');
+          if(!html.includes('\"/ribbath/_rib/index.js\"')) throw new Error('import map not prefixed');
+          if(/href=\"\\/mat\"/.test(html)) throw new Error('unprefixed link found');
+          if(!fs.existsSync('ornek/dist/_rib/mat.js')) throw new Error('math engine missing');
+          if(!fs.existsSync('ornek/dist/mat/index.html')) throw new Error('prerendered /mat missing');
+          console.log('dist looks deployable');
+          "
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ornek/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

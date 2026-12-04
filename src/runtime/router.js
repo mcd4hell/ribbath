@@ -5,6 +5,27 @@ import { yazilabilir } from './index.js';
 /** Geçerli adres (URL). Bileşenlerde: import { konum } from 'ribbath/router'; ... $konum.pathname */
 export const konum = yazilabilir(typeof location !== 'undefined' ? new URL(location.href) : null);
 
+// URL tabanı (basePath): sunucu <head> içinde globalThis.__ribTaban yazar (ör. "/ribbath").
+const tabanAl = () => (typeof globalThis !== 'undefined' && globalThis.__ribTaban ? String(globalThis.__ribTaban).replace(/\/+$/, '') : '');
+let TABAN = tabanAl();
+/** Tabanı yoldan ayıklar: "/ribbath/mat" -> "/mat" */
+const soyma = (pathname) => (TABAN && (pathname === TABAN || pathname.startsWith(TABAN + '/')) ? pathname.slice(TABAN.length) || '/' : pathname);
+/** Bağlantıya tabanı ekler (zaten tabanlıysa dokunmaz). */
+const ekle = (href) => {
+  if (!TABAN) return href;
+  const u = new URL(href, location.href);
+  if (u.pathname === TABAN || u.pathname.startsWith(TABAN + '/')) return u.href;
+  u.pathname = TABAN + u.pathname;
+  return u.href;
+};
+/** Sayfaya gösterilen URL: taban ayıklanmış (Next.js pathname davranışı). */
+const gorunum = (u) => {
+  if (!TABAN) return u;
+  const k = new URL(u.href);
+  k.pathname = soyma(u.pathname);
+  return k;
+};
+
 let routes = [];
 let layoutLoader = null, notFoundLoader = null, hataLoader = null;
 let app, slot = null, layoutInst = null, page = null;
@@ -24,7 +45,7 @@ function match(path) {
   return null;
 }
 
-const dataUrl = (u) => `/_rib/veri${u.pathname === '/' ? '/index' : u.pathname.replace(/\/$/, '')}.json${u.search}`;
+const dataUrl = (u) => `${TABAN}/_rib/veri${soyma(u.pathname) === '/' ? '/index' : soyma(u.pathname).replace(/\/$/, '')}.json${u.search}`;
 
 async function loadData(u) {
   const key = u.pathname + u.search;
@@ -165,7 +186,7 @@ async function render(href, { initialData, scroll = true } = {}) {
   const id = ++navId;
   const u = new URL(href, location.href);
   let path;
-  try { path = decodeURIComponent(u.pathname); } catch { path = u.pathname; }
+  try { path = decodeURIComponent(soyma(u.pathname)); } catch { path = soyma(u.pathname); }
   const hit = match(path);
   let Page, veri, Layout;
   try {
@@ -182,7 +203,7 @@ async function render(href, { initialData, scroll = true } = {}) {
     return;
   }
   if (id !== navId) return;
-  konum.set(u);
+  konum.set(gorunum(u));
   if (page) page.$destroy();
   page = null;
   kurYerlesim(Layout);
@@ -207,7 +228,7 @@ async function render(href, { initialData, scroll = true } = {}) {
 
 /** Programatik gezinme. */
 export function git(href, { degistir = false } = {}) {
-  history[degistir ? 'replaceState' : 'pushState'](null, '', href);
+  history[degistir ? 'replaceState' : 'pushState'](null, '', ekle(href));
   return render(href);
 }
 
@@ -222,7 +243,7 @@ function prefetch(e) {
   const u = linkFrom(e);
   if (!u) return;
   let path;
-  try { path = decodeURIComponent(u.pathname); } catch { return; }
+  try { path = decodeURIComponent(soyma(u.pathname)); } catch { return; }
   const hit = match(path);
   if (hit) {
     hit.r.l().catch(() => {});
@@ -231,7 +252,7 @@ function prefetch(e) {
 }
 
 export async function start({ sayfalar, duzen, bulunamadi, hata }, { dev = false } = {}) {
-  routes = sayfalar;
+  TABAN = tabanAl();  routes = sayfalar;
   layoutLoader = duzen;
   notFoundLoader = bulunamadi;
   hataLoader = hata || null;
@@ -268,7 +289,7 @@ export async function start({ sayfalar, duzen, bulunamadi, hata }, { dev = false
         const u = linkFrom(e.target);
         if (u) {
           let path;
-          try { path = decodeURIComponent(u.pathname); } catch { continue; }
+          try { path = decodeURIComponent(soyma(u.pathname)); } catch { continue; }
           const hit = match(path);
           if (hit) { hit.r.l().catch(() => {}); if (hit.r.v) loadData(u).catch(() => {}); }
         }

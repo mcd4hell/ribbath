@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {
   PKG, RUNTIME_DIR, MIME, posix, ribFiles, jsFiles, scanPages, routesModule, compileClient, compileSsrAll,
   renderDocument, loadPageData, matchPage, dataPathFrom, send, safeFile, serveFile, handleApi, jsonData,
-  loadConfig, darkribCss, hasBareImport, esbuildIstemci, loadEnv, envTanimlari, envIleDerle,
+  loadConfig, darkribCss, hasBareImport, esbuildIstemci, loadEnv, envTanimlari, envIleDerle, stripTaban,
 } from './proje.js';
 
 async function minifyJs(code) {
@@ -24,6 +24,13 @@ const renk = (k, s) => (process.stdout.isTTY ? `\x1b[${k}m${s}\x1b[0m` : s);
 const log = (...a) => console.log(renk(35, '[rib]'), ...a);
 const hataLog = (e) => console.error(renk(31, '[rib] ' + (e && e.message ? e.message : e)) + (e && e.stack && !String(e.name).includes('RibHatasi') ? '\n' + e.stack.split('\n').slice(1, 4).join('\n') : ''));
 
+/** URL tabanını normalleştirir: "ribbath/" -> "/ribbath", "/" -> "". */
+const tabanNorm = (t) => {
+  t = String(t || '').trim().replace(/\/+$/, '');
+  if (!t || t === '/') return '';
+  return t.startsWith('/') ? t : '/' + t;
+};
+
 function listen(server, port) {
   return new Promise((resolve) => {
     server.once('error', (e) => {
@@ -36,7 +43,7 @@ function listen(server, port) {
 
 // ================================================================ gelistir
 
-export async function gelistir(root, port = 3000) {
+export async function gelistir(root, port = 3000, opts = {}) {
   root = path.resolve(root);
   const ssrBase = path.join(root, '.rib', 'ssr');
   let version = 0;
@@ -44,18 +51,19 @@ export async function gelistir(root, port = 3000) {
   let ssrError = null;
   let project = scanPages(root);
   let config = await loadConfig(root);
+  let taban = tabanNorm(opts.taban ?? process.env.RIB_TABAN ?? config.taban);
   let env = loadEnv(root, 'development');
   let cssCache = null;
   const clientCache = new Map();
   const envCache = new Map();
   const clients = new Set();
-  const cssHref = () => (config.darkrib ? '/_rib/darkrib.css' : null);
+  const cssHref = () => (config.darkrib ? `${taban}/_rib/darkrib.css` : null);
 
   async function ensureSsr() {
     if (ssrDir) return;
     version++;
     const dir = path.join(ssrBase, 'v' + version);
-    try { await compileSsrAll(root, dir, { env }); ssrDir = dir; ssrError = null; } catch (e) { ssrError = e; }
+    try { await compileSsrAll(root, dir, { env, taban }); ssrDir = dir; ssrError = null; } catch (e) { ssrError = e; }
     // eski sürümleri temizle
     if (fs.existsSync(ssrBase)) for (const d of fs.readdirSync(ssrBase)) if (d !== 'v' + version) fs.rmSync(path.join(ssrBase, d), { recursive: true, force: true });
   }
@@ -72,18 +80,20 @@ export async function gelistir(root, port = 3000) {
       ssrDir = null;
       cssCache = null;
       project = scanPages(root);
-      if (/rib\.config/.test(f)) config = await loadConfig(root);
+      if (/rib\.config/.test(f)) { config = await loadConfig(root); taban = tabanNorm(opts.taban ?? process.env.RIB_TABAN ?? config.taban); }
       if (/(^|\/)\.env/.test(f)) env = loadEnv(root, 'development');
       log(renk(2, `değişti: ${f}`));
       for (const c of clients) c.write('data: yenile\n\n');
     }, 40);
   });
 
-  const pageUrl = (rel) => '/' + rel;
+  const pageUrl = (rel) => taban + '/' + rel;
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const p = url.pathname;
+    const ham = url.pathname;
+    const p = stripTaban(ham, taban);
+    if (p !== ham) url.pathname = p;
     const t0 = performance.now();
     try {
       if (p === '/_rib/olaylar') {
@@ -121,7 +131,7 @@ export async function gelistir(root, port = 3000) {
         let js = clientCache.get(rel);
         if (!js) {
           let compiled = '';
-          try { compiled = compileClient(root, rel); } catch (e) {
+          try { compiled = compileClient(root, rel, { taban }); } catch (e) {
             hataLog(e);
             compiled = `throw new Error(${JSON.stringify(e.message)});`;
           }
@@ -163,7 +173,7 @@ export async function gelistir(root, port = 3000) {
       await ensureSsr();
       if (ssrError) hataLog(ssrError);
       const { html, status } = await renderDocument({
-        ssrDir: ssrError ? null : ssrDir, project, url, istek: req, pageUrl, dev: true, config, cssHref: cssHref(),
+        ssrDir: ssrError ? null : ssrDir, project, url, istek: req, pageUrl, dev: true, config, cssHref: cssHref(), taban,
         onError: (e) => { log(renk(33, 'SSR hatası, sayfa yalnızca istemcide oluşturulacak:')); hataLog(e); },
       });
       send(req, res, status, html, MIME['.html'], { 'cache-control': 'no-cache' });
@@ -182,7 +192,7 @@ export async function gelistir(root, port = 3000) {
 
 // ================================================================ derle
 
-export async function derle(root) {
+export async function derle(root, opts = {}) {
   root = path.resolve(root);
   const t0 = performance.now();
   const dist = path.join(root, 'dist');
@@ -197,6 +207,8 @@ export async function derle(root) {
   const config = await loadConfig(root);
   const env = loadEnv(root, 'production');
   const define = envTanimlari(env, { prod: true });
+  const taban = tabanNorm(opts.taban ?? process.env.RIB_TABAN ?? config.taban);
+  if (taban) log(`URL tabanı: ${renk(36, taban)}`);
 
   // 2) istemci modülleri (npm paketi varsa önce paketlenir, sonra esbuild ile küçültülür)
   let count = 0, hamBoyut = 0, kucukBoyut = 0;
@@ -217,7 +229,7 @@ export async function derle(root) {
   };
   for (const rel of ribFiles(root)) {
     const js = await paketle(
-      await envIleDerle(compileClient(root, rel, { build: true }), define),
+      await envIleDerle(compileClient(root, rel, { build: true, taban }), define),
       path.dirname(path.join(root, rel)),
       rel,
     );
@@ -248,7 +260,7 @@ export async function derle(root) {
   await yaz(path.join(dist, '_rib', 'router.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'router.js'), 'utf8'));
   await yaz(path.join(dist, '_rib', 'mat.js'), fs.readFileSync(path.join(RUNTIME_DIR, 'mat.js'), 'utf8'));
   const project = scanPages(root);
-  const pageUrl = (rel) => '/_rib/app/' + rel + '.js';
+  const pageUrl = (rel) => taban + '/_rib/app/' + rel + '.js';
   fs.writeFileSync(path.join(dist, '_rib', 'routes.js'), await minifyJs(routesModule(project, pageUrl)));
 
   // darkrib CSS (içerik özetli ad: sonsuza kadar önbelleklenebilir)
@@ -256,22 +268,23 @@ export async function derle(root) {
   if (config.darkrib) {
     const css = await darkribCss(root, config, { minify: true });
     const h = crypto.createHash('sha1').update(css).digest('hex').slice(0, 8);
-    cssHref = `/_rib/darkrib.${h}.css`;
-    fs.writeFileSync(path.join(dist, cssHref), css);
+    const cssYol = `/_rib/darkrib.${h}.css`;
+    cssHref = taban + cssYol;
+    fs.writeFileSync(path.join(dist, cssYol), css);
     cssBoyut = zlib.gzipSync(css).length;
   }
 
   // 3) sunucu (SSR) modülleri — dist/ dışında tutulur, statik hostinge asla gitmez
   const serverOut = path.join(root, '.rib', 'sunucu');
   const ssrDir = path.join(serverOut, 'moduller');
-  await compileSsrAll(root, ssrDir, { env });
-  fs.writeFileSync(path.join(serverOut, 'proje.json'), JSON.stringify({ ...project, cssHref }, null, 1));
+  await compileSsrAll(root, ssrDir, { env, taban });
+  fs.writeFileSync(path.join(serverOut, 'proje.json'), JSON.stringify({ ...project, cssHref, taban }, null, 1));
 
   // 4) statik rotaları önceden HTML'e çevir
   const written = [];
   for (const pg of project.pages.filter((x) => !x.dynamic)) {
     const url = new URL(pg.route, 'http://localhost');
-    const { html, veri } = await renderDocument({ ssrDir, project, url, pageUrl, onError: hataLog, config, cssHref });
+    const { html, veri } = await renderDocument({ ssrDir, project, url, pageUrl, onError: hataLog, config, cssHref, taban });
     const file = path.join(dist, pg.route === '/' ? 'index.html' : pg.route.slice(1) + '/index.html');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, html);
@@ -283,7 +296,7 @@ export async function derle(root) {
     written.push(pg.route);
   }
   // dinamik rotalar ve 404 için kabuk
-  const nf = await renderDocument({ ssrDir, project, url: new URL('/__404__', 'http://localhost'), pageUrl, onError: hataLog, config, cssHref });
+  const nf = await renderDocument({ ssrDir, project, url: new URL('/__404__', 'http://localhost'), pageUrl, onError: hataLog, config, cssHref, taban });
   fs.writeFileSync(path.join(dist, '404.html'), nf.html);
 
   const gz = (f) => zlib.gzipSync(fs.readFileSync(f)).length;
@@ -298,7 +311,7 @@ export async function derle(root) {
 
 // ================================================================ baslat
 
-export async function baslat(root, port = 3000) {
+export async function baslat(root, port = 3000, opts = {}) {
   root = path.resolve(root);
   const dist = path.join(root, 'dist');
   const serverOut = path.join(root, '.rib', 'sunucu');
@@ -308,14 +321,17 @@ export async function baslat(root, port = 3000) {
   }
   const project = JSON.parse(fs.readFileSync(path.join(serverOut, 'proje.json'), 'utf8'));
   const ssrDir = path.join(serverOut, 'moduller');
-  const pageUrl = (rel) => '/_rib/app/' + rel + '.js';
   const config = await loadConfig(root);
+  const taban = tabanNorm(opts.taban ?? process.env.RIB_TABAN ?? project.taban ?? config.taban);
+  const pageUrl = (rel) => taban + '/_rib/app/' + rel + '.js';
   loadEnv(root, 'production');
   const cssHref = project.cssHref;
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const p = url.pathname;
+    const ham = url.pathname;
+    const p = stripTaban(ham, taban);
+    if (p !== ham) url.pathname = p;
     try {
       if (p.startsWith('/api/') || p === '/api') return await handleApi(root, req, res, url);
       if (p.startsWith('/_rib/veri/')) {
@@ -331,7 +347,7 @@ export async function baslat(root, port = 3000) {
         if (file) return serveFile(req, res, file, p.startsWith('/_rib/darkrib.') && p.endsWith('.css') ?'public, max-age=31536000, immutable' : p.startsWith('/_rib/') || file.endsWith('.html') ? 'no-cache' : 'public, max-age=3600');
         if (path.extname(p)) return send(req, res, 404, 'bulunamadı', MIME['.txt']);
       }
-      const { html, status } = await renderDocument({ ssrDir, project, url, istek: req, pageUrl, onError: hataLog, config, cssHref });
+      const { html, status } = await renderDocument({ ssrDir, project, url, istek: req, pageUrl, onError: hataLog, config, cssHref, taban });
       send(req, res, status, html, MIME['.html'], { 'cache-control': 'no-cache' });
     } catch (e) {
       hataLog(e);
@@ -339,7 +355,7 @@ export async function baslat(root, port = 3000) {
     }
   });
   const actual = await listen(server, Number(process.env.PORT) || port);
-  log(`üretim sunucusu → ${renk(36, `http://localhost:${actual}`)}`);
+  log(`üretim sunucusu → ${renk(36, `http://localhost:${actual}${taban || '/'}`)}`);
   return server;
 }
 

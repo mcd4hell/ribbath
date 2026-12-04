@@ -18,8 +18,8 @@ const BLOCK = /^(address|article|aside|blockquote|body|dd|details|dialog|div|dl|
 const PROPS = new Set(['value', 'checked', 'selected', 'muted', 'indeterminate']);
 const MODS = { preventDefault: 1, stopPropagation: 2, self: 4, once: 8, capture: 16, passive: 32 };
 
-const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss', '$$act', '$$trans'];
-const SSR_HELPERS = ['$$ssrComponent', '$$esc', '$$escAttr', '$$ssrAttr', '$$ssrCls', '$$ne', '$$s', '$$sub'];
+const HELPERS = ['$$component', '$$el', '$$tx', '$$cm', '$$ins', '$$rm', '$$st', '$$s', '$$attr', '$$prop', '$$on', '$$tpl', '$$if', '$$each', '$$eachK', '$$await', '$$mount', '$$slot', '$$html', '$$ne', '$$cls', '$$num', '$$sub', '$$ss', '$$act', '$$trans', '$$yol'];
+const SSR_HELPERS = ['$$ssrComponent', '$$esc', '$$escAttr', '$$ssrAttr', '$$ssrCls', '$$ne', '$$s', '$$sub', '$$yol'];
 
 function hash(str) {
   let h = 5381;
@@ -42,9 +42,20 @@ function cleanWs(children) {
  * @param {string} [o.filename]
  * @param {'dom'|'ssr'} [o.generate] istemci (dom) ya da sunucu (ssr) çıktısı
  * @param {(spec: string) => string} [o.resolveImport] import yollarını yeniden yazar
+ * @param {string} [o.taban] URL tabanı (basePath); kök-göreli href/src yollarını önekler
  */
-export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', resolveImport = (s) => s } = {}) {
+export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', resolveImport = (s) => s, taban = '' } = {}) {
   const ssr = generate === 'ssr';
+  // --- taban (basePath): kök-göreli URL'leri önekle ("/mat" -> "/ribbath/mat")
+  const TABAN = String(taban || '').replace(/\/+$/, '');
+  const YOL_ATTR = new Set(['href', 'src', 'action', 'poster']);
+  const tabanla = (s) => {
+    if (!TABAN || typeof s !== 'string' || !s.startsWith('/') || s.startsWith('//')) return s;
+    if (s === TABAN || s.startsWith(TABAN + '/')) return s;
+    return TABAN + s;
+  };
+  /** Dinamik (ifadeli) yol özniteliği: çalışma zamanında önekler. */
+  const yolJs = (name, js) => (TABAN && YOL_ATTR.has(name) ? `$$yol(${js})` : js);
   const fail = (msg, pos) => { throw new RibHatasi(msg, source, pos, filename); };
   const { script, scriptOffset, style, template, serverScript, serverOffset } = splitSource(source);
 
@@ -203,6 +214,7 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
     let hasClass = false;
     for (const a of n.attrs) {
       let v = a.value === true ? '' : a.value.map((p) => p.s).join('');
+      if (YOL_ATTR.has(a.name)) v = tabanla(v);
       if (a.name === 'class') { hasClass = true; if (cls) v = v ? v + ' ' + cls : cls; }
       attrs += a.value === true && a.name !== 'class' ? ` ${a.name}` : ` ${a.name}="${escAttr(v)}"`;
     }
@@ -385,10 +397,10 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         if (at.name === 'class') { classAttr = at; continue; }
         const val = attrValue(at.value, aliases);
         if (val.js == null) {
-          c.push(`${v}.setAttribute(${q(at.name)}, ${q(val.str)});`);
+          c.push(`${v}.setAttribute(${q(at.name)}, ${q(YOL_ATTR.has(at.name) ? tabanla(val.str) : val.str)});`);
         } else {
           const isProp = PROPS.has(at.name) && !svg;
-          const set = isProp ? `$$prop(${v}, ${q(at.name)}, ${at.name === 'value' ? `$$s(${val.js})` : val.js})` : `$$attr(${v}, ${q(at.name)}, ${val.js})`;
+          const set = isProp ? `$$prop(${v}, ${q(at.name)}, ${at.name === 'value' ? `$$s(${val.js})` : val.js})` : `$$attr(${v}, ${q(at.name)}, ${yolJs(at.name, val.js)})`;
           (isSelect && at.name === 'value' ? late : c).push(set + ';');
           if (val.mask) u.push(`if ($$d & ${val.mask}) ${set};`);
         }
@@ -579,8 +591,10 @@ export function compile(source, { filename = 'Bilesen.rib', generate = 'dom', re
         }
         const v = attrValue(at.value, new Map());
         if (at.name === 'class') { classJs = v.js ?? q(v.str); continue; }
-        if (v.js == null) out.push(`$$o += ${q(v.bool ? ` ${at.name}` : ` ${at.name}="${escAttr(v.str)}"`)};`);
-        else out.push(`$$o += $$ssrAttr(${q(at.name)}, ${v.js});`);
+        if (v.js == null) {
+          const str = YOL_ATTR.has(at.name) ? tabanla(v.str) : v.str;
+          out.push(`$$o += ${q(v.bool ? ` ${at.name}` : ` ${at.name}="${escAttr(str)}"`)};`);
+        } else out.push(`$$o += $$ssrAttr(${q(at.name)}, ${yolJs(at.name, v.js)});`);
       }
       if (classJs || cls || toggles.length) {
         out.push(`$$o += $$ssrCls(${classJs ?? '""'}, ${q(cls)}${toggles.length ? ` + ${toggles.map((t) => `(${t})`).join(' + ')}` : ''});`);
