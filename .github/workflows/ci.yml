@@ -62,6 +62,7 @@ jobs:
       - name: test native server and export in Chrome
         env:
           CHROME_YOLU: /usr/bin/google-chrome
+          CHROME_FLAGS: --no-sandbox --disable-dev-shm-usage
         run: |
           target/release/rib start native-demo --base /ribbath --listen 127.0.0.1:3110 > /tmp/rib-native.log 2>&1 &
           server=$!
@@ -99,6 +100,7 @@ jobs:
       - name: run e2e (Chrome)
         env:
           CHROME_YOLU: /usr/bin/google-chrome
+          CHROME_FLAGS: --no-sandbox --disable-dev-shm-usage
         run: node test/e2e.mjs http://localhost:3000
       - name: server log on failure
         if: failure()

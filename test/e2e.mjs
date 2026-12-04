@@ -19,7 +19,10 @@ if (!TARAYICI) { console.error('Chrome/Edge bulunamadı (CHROME_YOLU ayarlayın)
 
 const PORT = 9300 + Math.floor(Math.random() * 500);
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'rib-e2e-'));
-const br = spawn(TARAYICI, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+// CHROME_FLAGS: CI runnerlarında sandbox çekirdek kısıtları Chrome'u başlatmadan öldürebilir
+// (GitHub Actions: --no-sandbox --disable-dev-shm-usage).
+const ekBayraklar = (process.env.CHROME_FLAGS ?? '').split(/\s+/).filter(Boolean);
+const br = spawn(TARAYICI, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run', ...ekBayraklar, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let targets;
@@ -27,7 +30,12 @@ for (let i = 0; i < 60; i++) {
   try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); if (targets.find((t) => t.type === 'page')) break; } catch {}
   await sleep(200);
 }
-const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+const sayfa = targets?.find((t) => t.type === 'page');
+if (!sayfa) {
+  br.kill();
+  throw new Error(`Chrome DevTools portu açılmadı (port ${PORT}) — tarayıcı başlamamış olabilir. CI'da CHROME_FLAGS="--no-sandbox --disable-dev-shm-usage" deneyin.`);
+}
+const ws = new WebSocket(sayfa.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener('open', r));
 let id = 0;
 const pending = new Map();

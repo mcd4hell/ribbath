@@ -12,7 +12,9 @@ if (!chrome) throw new Error('Chrome or Edge is required. Set CHROME_YOLU to its
 
 const port = 9600 + Math.floor(Math.random() * 500);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rib-native-browser-'));
-const browser = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+// CHROME_FLAGS: CI runnerlarında sandbox çekirdek kısıtları Chrome'u başlatmadan öldürebilir.
+const extraFlags = (process.env.CHROME_FLAGS ?? '').split(/\s+/).filter(Boolean);
+const browser = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', ...extraFlags, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitFor(work, label) {
