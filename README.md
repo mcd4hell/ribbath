@@ -2,17 +2,35 @@
 
 Ribbath is a Rust-native web framework for file-based routing, server-rendered `.rib` templates, and static exports. **darkrib** is its component kit, with light and dark themes and self-hosted Montserrat.
 
-**Live demos:** [native framework demo](https://mcd4hell.github.io/ribbath/native/) (this repository, deployed from the static export) · [legacy JavaScript toolchain example](https://mcd4hell.github.io/ribbath/)
+Choose the **Rust framework** to use the native renderer from this repository. Install **`ribbath` from npm** for the JavaScript CLI and its starter project.
 
-## Quick start
+### Compiler example
 
-Use a current stable Rust toolchain. The native framework and example do not require Node.js.
+A template such as `<p>Hello, {user.name}!</p>` compiles to two `Static` instructions around one `Expr`. On each request, the Rust renderer copies the static fragments, then looks up and HTML-escapes `user.name` for the expression.
+
+![A .rib template alongside its Static, Expr, and Static render instructions](docs/screens/rib-render-instructions.svg)
+
+## Try the live demo
+
+Open [Reactive controls](https://mcd4hell.github.io/ribbath/native/ui/#reactivity) and click **+** beside **Workers** once. Workers increases from 2 to 3, and **Tasks per batch** changes from 8 to 12.
+
+## Run locally
+
+### Rust framework
+
+Clone the repository and run this command from its root with a current stable Rust toolchain.
 
 ```sh
 cargo run --locked -p rib-web -- dev native-demo
 ```
 
-The demo includes form validation, reactive steppers, notices, disclosures, theme controls, and a request-time route. [Open the example](http://127.0.0.1:3100/) or [try the reactive controls](http://127.0.0.1:3100/ui#reactivity).
+Open [the local demo](http://127.0.0.1:3100/). To try a route of your own, create `hello/pages/index.rib` in the repository and paste in the line below.
+
+```html
+<h1>Hello, Ribbath!</h1>
+```
+
+Run `cargo run --locked -p rib-web -- dev hello` after stopping the demo, then open the same URL.
 
 ![darkrib UI kit in light mode](docs/screens/native-kit-light.png)
 
@@ -26,6 +44,18 @@ cargo run --locked --release -p rib-web -- build native-demo --base /ribbath
 
 The build writes HTML and public assets to `native-demo/dist/`. The `--base` option is for hosts that mount the site under a prefix.
 
+### JavaScript CLI from npm
+
+In a separate directory with Node.js 20 or later, install the package and start its sample site.
+
+```sh
+npm install ribbath
+npm exec -- rib new my-site
+npm exec -- rib dev my-site
+```
+
+Open [the JavaScript demo locally](http://localhost:3000/) or [try the hosted example](https://mcd4hell.github.io/ribbath/). Run `npm exec -- rib build my-site` to build into `my-site/dist/`.
+
 ## How it works
 
 - **Compiler.** The Rust parser and CSS scoper lower `.rib` templates to render instructions. Static HTML is assembled at compile time. Requests evaluate expressions, conditions, loops, components and slots.
@@ -35,12 +65,6 @@ The build writes HTML and public assets to `native-demo/dist/`. The `--base` opt
 - **darkrib.** The HTML component kit combines browser-native controls, local reactive state, responsive examples, and a shared theme.
 
 See [native framework documentation](docs/native.md) and [the darkrib design system](DESIGN.md).
-
-### Compiler example
-
-In this template, the compiler merges literal HTML into two `Static` instructions around one `Expr`. On each request, the renderer copies the two static fragments and evaluates and HTML-escapes `user.name`.
-
-![A .rib template alongside its Static, Expr, and Static render instructions](docs/screens/rib-render-instructions.svg)
 
 ## Request-time SSR benchmark
 
@@ -52,7 +76,13 @@ The native server transfers about **26.6 KiB** for reactive controls or **49.1 K
 
 ## Project status
 
-The native browser runtime supports local integers, button actions, computed text, visibility, and accessible disclosure state. See the [native motion guide](docs/native.md#component-motion) for reusable enter and exit effects. Async template blocks, general-purpose client expressions, keyed-list motion, and custom JavaScript keyframes remain available through the [legacy toolchain](docs/legacy-framework.md).
+| Capability | Rust framework | JavaScript CLI |
+| --- | --- | --- |
+| Local interactivity | Integer state, button actions, and bindings for text, disabled state, visibility, and disclosure | JavaScript state and general-purpose client expressions |
+| Async template blocks | Unavailable | `{#await}` blocks |
+| Motion | Built-in enter and exit effects | Enter and exit transitions, keyed-list motion, and custom JavaScript keyframes |
+
+See the [native motion guide](docs/native.md#component-motion) and the [JavaScript guide](docs/legacy-framework.md) for examples.
 
 ```sh
 cargo test --workspace --locked
