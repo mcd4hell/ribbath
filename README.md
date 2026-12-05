@@ -36,6 +36,12 @@ The build writes HTML and public assets to `native-demo/dist/`. The `--base` opt
 
 See [native framework documentation](docs/native.md) and [the darkrib design system](DESIGN.md).
 
+### Compiler example
+
+In this template, the compiler merges literal HTML into two `Static` instructions around one `Expr`. On each request, the renderer copies the two static fragments and evaluates and HTML-escapes `user.name`.
+
+![A .rib template alongside its Static, Expr, and Static render instructions](docs/screens/rib-render-instructions.svg)
+
 ## Request-time SSR benchmark
 
 In the latest local benchmark rendering the same dynamic item page and five list rows, **Ribbath served 2,517 requests/s** and **Next.js 16.5.0 served 546 requests/s**. The median p95 was **14.78 ms** and **24.76 ms**, respectively.

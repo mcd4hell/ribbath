@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="432" viewBox="0 0 960 432" role="img" aria-labelledby="title description">
+  <title id="title">From a .rib template to Rust render instructions</title>
+  <desc id="description">The template &lt;p&gt;Hello, {user.name}!&lt;/p&gt; compiles to Static, Expr with a Path, and Static. At request time, the renderer copies the static fragments and evaluates and HTML-escapes user.name.</desc>
+  <rect width="960" height="432" fill="#101521"/>
+  <g font-family="system-ui, sans-serif" fill="#f3f5fa">
+    <text x="36" y="55" font-size="30" font-weight="700">From .rib template to render instructions</text>
+    <text x="36" y="85" font-size="17" fill="#b9c5d9">Ribbath’s Rust server renderer</text>
+    <rect x="36" y="110" width="360" height="164" rx="12" fill="#1b2435" stroke="#35445d"/>
+    <rect x="424" y="110" width="500" height="164" rx="12" fill="#1b2435" stroke="#35445d"/>
+    <text x="56" y="143" font-size="18" font-weight="650">Template</text>
+    <text x="444" y="143" font-size="18" font-weight="650">Render instructions</text>
+    <g font-family="Consolas, ui-monospace, monospace" font-size="19">
+      <text x="56" y="181" fill="#a8e5ff">&lt;p&gt;Hello, <tspan fill="#ffd592">{user.name}</tspan>!&lt;/p&gt;</text>
+      <text x="444" y="181" fill="#a8e5ff">Static("&lt;p&gt;Hello, ")</text>
+      <text x="444" y="213" fill="#ffd592">Expr(Path(["user", "name"]))</text>
+      <text x="444" y="245" fill="#a8e5ff">Static("!&lt;/p&gt;")</text>
+    </g>
+    <text x="36" y="310" font-size="17"><tspan fill="#a8e5ff" font-weight="700">Compile time</tspan><tspan dx="18">Merge the literal HTML on either side of the expression.</tspan></text>
+    <text x="36" y="343" font-size="17"><tspan fill="#ffd592" font-weight="700">Request time</tspan><tspan dx="17">Copy both static fragments and look up and HTML-escape </tspan><tspan font-family="Consolas, monospace">user.name</tspan><tspan>.</tspan></text>
+    <path d="M36 364H924" stroke="#35445d"/>
+    <text x="36" y="398" font-size="17">If the name is <tspan font-family="Consolas, monospace">A &amp; B</tspan>, the response is <tspan font-family="Consolas, monospace" fill="#a8e5ff">&lt;p&gt;Hello, A &amp;amp; B!&lt;/p&gt;</tspan>.</text>
+  </g>
+</svg>
