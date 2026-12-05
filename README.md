@@ -1,5 +1,7 @@
 # Ribbath
 
+[Türkçe rehber — mimari, kurulum ve hız testleri](README.tr.md)
+
 Ribbath is a Rust-native web framework for file-based routing, server-rendered `.rib` templates, and static exports. **darkrib** is its component kit, with light and dark themes and self-hosted Montserrat.
 
 Choose the **Rust framework** to use the native renderer from this repository. Install **`ribbath` from npm** for the JavaScript CLI and its starter project.
@@ -70,7 +72,13 @@ See [native framework documentation](docs/native.md) and [the darkrib design sys
 
 In the latest local benchmark rendering the same dynamic item page and five list rows, **Ribbath served 2,517 requests/s** and **Next.js 16.5.0 served 546 requests/s**. The median p95 was **14.78 ms** and **24.76 ms**, respectively.
 
-That result is for the measured server-rendering workload. See [the fixtures, protocol and reproduction commands](bench/README.md) and [the performance and UI audit](docs/performance-audit.md).
+Each trial used eight concurrent clients and 1,200 measured requests after 160 warm-up requests. The charts show all five trials on the same Ryzen 5 5600 machine. Ribbath's throughput ranged from 1,089 to 3,106 requests/s across those runs.
+
+![Requests per second across five trials for Ribbath and Next.js. Higher is better.](docs/screens/ssr-requestsPerSecond-tr.png)
+
+![95th-percentile response time in milliseconds across the same five trials. Lower is better.](docs/screens/ssr-p95Ms-tr.png)
+
+Both servers rendered the same main content. Ribbath returned 386 bytes of uncompressed HTML and Next.js returned 6,223 bytes. The timings include receiving the full response body. See the [raw trial data](bench/results/windows-ssr-islands.json), [reproduction commands](bench/README.md), and [browser performance measurements](docs/performance-audit.md).
 
 The native server transfers about **26.6 KiB** for reactive controls or **49.1 KiB** with client navigation enabled. These measurements include gzip-compressed WebAssembly, the browser bridge, and the module loader. HTML-only pages with client navigation disabled download no browser runtime.
 
