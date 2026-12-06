@@ -10,8 +10,13 @@ path = "src/main.rs"
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+bytes = "1"
 clap = { version = "4.6", features = ["derive"] }
 flate2 = "1"
+http = "1"
+http-body = "1"
+hyper = { version = "1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 matchit = "0.8.4"
 notify = "8.2"
 percent-encoding = "2.3.2"
@@ -21,6 +26,7 @@ serde_json = "1.0"
 tempfile = "3.27"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 toml = "1.2"
+tower-service = "0.3"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -602,8 +602,13 @@ name = "rib-web"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bytes",
  "clap",
  "flate2",
+ "http",
+ "http-body",
+ "hyper",
+ "hyper-util",
  "matchit",
  "notify",
  "percent-encoding",
@@ -614,6 +619,7 @@ dependencies = [
  "tokio",
  "toml",
  "tower",
+ "tower-service",
 ]
 
 [[package]]

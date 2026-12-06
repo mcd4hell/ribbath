@@ -1,16 +1,26 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs;
+use std::future::Future;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use axum::body::Bytes;
+use bytes::Bytes;
+use http::header::{self, HeaderValue};
+use http::{HeaderMap, Method, Response, StatusCode};
 use matchit::Router;
 use percent_encoding::percent_decode_str;
-use rib_core::render::{Components, Template};
+use rib_core::render::{Components, RenderMode, SuspenseSlot, Template};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use tokio::sync::mpsc;
+use tokio::task::JoinSet;
+
+use crate::runtime::{AsyncLoaderFn, DeferredFuture, PageResponse, RequestContext, RibBody, RibError, StateMap};
 
 type Result<T> = std::result::Result<T, String>;
+
+const STREAM_SWAPPER: &str = r#"<script>function $R(i){var t=document.getElementById("rc-"+i),p=document.getElementById("rp-"+i);if(t&&p){p.replaceWith(t.content);t.remove()}}</script>"#;
 
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -57,6 +67,10 @@ pub struct Project {
     pages: Vec<Page>,
     routes: Router<usize>,
     loaders: BTreeMap<usize, Arc<Loader>>,
+    async_loaders: BTreeMap<usize, Arc<AsyncLoaderFn>>,
+    layout_loader: Option<Arc<AsyncLoaderFn>>,
+    actions: BTreeMap<usize, Arc<AsyncLoaderFn>>,
+    state: Arc<StateMap>,
     pub(crate) assets: BTreeMap<String, Asset>,
 }
 
@@ -239,11 +253,22 @@ impl Project {
             pages,
             routes: router,
             loaders: BTreeMap::new(),
+            async_loaders: BTreeMap::new(),
+            layout_loader: None,
+            actions: BTreeMap::new(),
+            state: Arc::new(StateMap::default()),
             assets,
         })
     }
 
-    /// Add request-time native data to a generated route, such as `/blog/{id}`.
+    /// Attach typed shared application state (e.g. a database pool or HTTP client)
+    /// accessible inside async loaders and actions via `ctx.state::<T>()`.
+    pub fn with_state<T: Send + Sync + 'static>(mut self, value: T) -> Self {
+        Arc::make_mut(&mut self.state).insert(value);
+        self
+    }
+
+    /// Add a synchronous request-time data loader to a route (kept for compatibility).
     pub fn with_loader<F>(mut self, path: &str, loader: F) -> Result<Self>
     where
         F: Fn(&Map<String, Value>, &Map<String, Value>) -> Map<String, Value>
@@ -251,18 +276,62 @@ impl Project {
             + Sync
             + 'static,
     {
-        let index = self
-            .pages
-            .iter()
-            .position(|page| page.path == path)
-            .ok_or_else(|| format!("No route {path}"))?;
+        let index = self.route_index(path)?;
         self.loaders.insert(index, Arc::new(loader));
         Ok(self)
+    }
+
+    /// Add an async request-time data loader to a route, such as `/blog/{id}`.
+    /// Runs concurrently with the layout loader via `tokio::try_join!`, and may
+    /// return deferred futures for Out-of-Order Streaming SSR, custom headers,
+    /// cookies, redirects, or `RibError::NotFound`.
+    pub fn with_async_loader<F, Fut>(mut self, path: &str, loader: F) -> Result<Self>
+    where
+        F: Fn(RequestContext) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = std::result::Result<PageResponse, RibError>> + Send + 'static,
+    {
+        let index = self.route_index(path)?;
+        self.async_loaders
+            .insert(index, Arc::new(move |ctx| Box::pin(loader(ctx))));
+        Ok(self)
+    }
+
+    /// Register an async root layout loader that runs in parallel with every matched
+    /// route's async loader (eliminating layout-to-page data waterfalls).
+    pub fn with_layout_loader<F, Fut>(mut self, loader: F) -> Self
+    where
+        F: Fn(RequestContext) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = std::result::Result<PageResponse, RibError>> + Send + 'static,
+    {
+        self.layout_loader = Some(Arc::new(move |ctx| Box::pin(loader(ctx))));
+        self
+    }
+
+    /// Register an async `POST` server action for progressive-enhancement forms
+    /// with built-in CSRF `Origin` checking, `422` validation re-rendering, and
+    /// `303` Post-Redirect-Get support.
+    pub fn with_action<F, Fut>(mut self, path: &str, action: F) -> Result<Self>
+    where
+        F: Fn(RequestContext) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = std::result::Result<PageResponse, RibError>> + Send + 'static,
+    {
+        let index = self.route_index(path)?;
+        self.actions
+            .insert(index, Arc::new(move |ctx| Box::pin(action(ctx))));
+        Ok(self)
+    }
+
+    fn route_index(&self, path: &str) -> Result<usize> {
+        self.pages
+            .iter()
+            .position(|page| page.path == path)
+            .ok_or_else(|| format!("No route {path}"))
     }
 
     pub fn base(&self) -> &str {
         &self.base
     }
+
     pub fn route_count(&self) -> usize {
         self.pages.len()
     }
@@ -280,6 +349,297 @@ impl Project {
 
     pub fn render(&self, path: &str, query: Map<String, Value>) -> (u16, String) {
         self.render_with(path, query, false)
+    }
+
+    /// Execute an async HTTP page request (supporting parallel async loaders,
+    /// `POST` server actions with CSRF checks, custom headers/status/redirects,
+    /// and Out-of-Order Chunked Streaming SSR).
+    pub async fn handle_page(
+        self: &Arc<Self>,
+        method: Method,
+        raw_path: &str,
+        query: Map<String, Value>,
+        headers: HeaderMap,
+        body: Bytes,
+    ) -> Response<RibBody> {
+        let head = method == Method::HEAD;
+        let path = if raw_path == "/" {
+            raw_path
+        } else {
+            raw_path.trim_end_matches('/')
+        };
+
+        let Ok(matched) = self.routes.at(path) else {
+            if method == Method::POST {
+                return method_not_allowed(false);
+            }
+            let (_, html) = self.render_not_found_for(path, query, false);
+            return html_response(StatusCode::NOT_FOUND, html, HeaderMap::new(), head);
+        };
+
+        let params: Map<String, Value> = matched
+            .params
+            .iter()
+            .map(|(key, raw)| {
+                (
+                    key.to_owned(),
+                    Value::String(percent_decode_str(raw).decode_utf8_lossy().into_owned()),
+                )
+            })
+            .collect();
+        let index = *matched.value;
+
+        let ctx = RequestContext::new(
+            method.clone(),
+            path.to_owned(),
+            params.clone(),
+            query.clone(),
+            headers.clone(),
+            body,
+            Arc::clone(&self.state),
+        );
+
+        // Handle POST server actions with built-in CSRF Origin verification.
+        if method == Method::POST {
+            let Some(action) = self.actions.get(&index) else {
+                return method_not_allowed(false);
+            };
+            if !verify_csrf_origin(&headers) {
+                return plain_response(
+                    StatusCode::FORBIDDEN,
+                    "Cross-site POST request rejected by CSRF origin check",
+                    false,
+                );
+            }
+            let action_res = (action)(ctx.clone()).await;
+            return self
+                .finalize_page(index, path, params, query, None, action_res, false)
+                .await;
+        }
+
+        // Parallel async fan-out: layout loader + matched page async loader run concurrently!
+        let layout_fut = async {
+            match &self.layout_loader {
+                Some(loader) => Some((loader)(ctx.clone()).await),
+                None => None,
+            }
+        };
+        let page_fut = async {
+            match self.async_loaders.get(&index) {
+                Some(loader) => Some((loader)(ctx.clone()).await),
+                None => None,
+            }
+        };
+        let (layout_out, page_out) = tokio::join!(layout_fut, page_fut);
+
+        let layout_resp = match layout_out {
+            Some(Ok(resp)) => Some(resp),
+            Some(Err(err)) => return self.error_response(err, path, query, head),
+            None => None,
+        };
+        let page_res = match page_out {
+            Some(res) => res,
+            None => Ok(PageResponse::empty()),
+        };
+
+        self.finalize_page(index, path, params, query, layout_resp, page_res, head)
+            .await
+    }
+
+    async fn finalize_page(
+        self: &Arc<Self>,
+        index: usize,
+        path: &str,
+        params: Map<String, Value>,
+        query: Map<String, Value>,
+        layout_resp: Option<PageResponse>,
+        page_res: std::result::Result<PageResponse, RibError>,
+        head: bool,
+    ) -> Response<RibBody> {
+        let page_resp = match page_res {
+            Ok(resp) => resp,
+            Err(err) => return self.error_response(err, path, query, head),
+        };
+
+        if let Some((status, location)) = page_resp.redirect {
+            return redirect_response(status, &location, page_resp.headers);
+        }
+        if let Some(ref layout) = layout_resp {
+            if let Some((status, ref location)) = layout.redirect {
+                return redirect_response(status, location, layout.headers.clone());
+            }
+        }
+
+        let mut merged_headers = HeaderMap::new();
+        let mut deferred: Vec<(String, DeferredFuture)> = Vec::new();
+        let mut data = Map::new();
+
+        if let Some(layout) = layout_resp {
+            data.extend(layout.data);
+            for (k, v) in layout.headers {
+                if let Some(name) = k {
+                    merged_headers.append(name, v);
+                }
+            }
+            deferred.extend(layout.deferred);
+        }
+
+        data.extend(self.pages[index].data.clone());
+        if let Some(sync_loader) = self.loaders.get(&index) {
+            data.extend(sync_loader(&params, &query));
+        }
+        data.extend(page_resp.data);
+        for (k, v) in page_resp.headers {
+            if let Some(name) = k {
+                merged_headers.append(name, v);
+            }
+        }
+        deferred.extend(page_resp.deferred);
+        data.insert("static_build".into(), false.into());
+
+        let status = page_resp.status;
+
+        // Streaming SSR path when deferred `{#await}` futures exist and method is GET.
+        if !head && !deferred.is_empty() && self.pages[index].template.has_await() {
+            let deferred_keys: BTreeSet<String> =
+                deferred.iter().map(|(k, _)| k.clone()).collect();
+            let (context, shell) =
+                self.prepare_stream_context(&self.pages[index], data, path, params, query, &deferred_keys);
+            let full_doc = self.wrap_layout(&context, &shell.html, shell.has_islands);
+
+            if !shell.pending.is_empty() {
+                return self.stream_response(status, merged_headers, full_doc, context, shell.pending, deferred);
+            }
+            return html_response(status, full_doc, merged_headers, false);
+        }
+
+        let html = self.document(Some(&self.pages[index]), data, path, params, query);
+        html_response(status, html, merged_headers, head)
+    }
+
+    fn stream_response(
+        self: &Arc<Self>,
+        status: StatusCode,
+        mut extra_headers: HeaderMap,
+        full_doc: String,
+        context: Value,
+        pending: Vec<SuspenseSlot>,
+        deferred: Vec<(String, DeferredFuture)>,
+    ) -> Response<RibBody> {
+        let (mut shell_head, closing_tail) = if let Some(end) = full_doc.rfind("</body>") {
+            (full_doc[..end].to_owned(), full_doc[end..].to_owned())
+        } else {
+            (full_doc, String::new())
+        };
+        shell_head.push_str(STREAM_SWAPPER);
+
+        let (tx, rx) = mpsc::unbounded_channel::<Bytes>();
+        let _ = tx.send(Bytes::from(shell_head));
+
+        let mut slots_by_key: BTreeMap<String, Vec<SuspenseSlot>> = BTreeMap::new();
+        for slot in pending {
+            slots_by_key.entry(slot.key.clone()).or_default().push(slot);
+        }
+
+        let project = Arc::clone(self);
+        let root_data = Arc::new(context);
+
+        tokio::spawn(async move {
+            let mut join_set: JoinSet<(String, std::result::Result<Value, String>)> = JoinSet::new();
+            for (key, fut) in deferred {
+                if slots_by_key.contains_key(&key) {
+                    join_set.spawn(async move { (key, fut.await) });
+                }
+            }
+
+            loop {
+                tokio::select! {
+                    biased;
+                    _ = tx.closed() => {
+                        // Client disconnected: cancel all in-flight deferred futures immediately.
+                        join_set.abort_all();
+                        return;
+                    }
+                    next = join_set.join_next() => {
+                        let Some(joined) = next else {
+                            break;
+                        };
+                        let Ok((key, result)) = joined else {
+                            continue;
+                        };
+                        let Some(slots) = slots_by_key.remove(&key) else {
+                            continue;
+                        };
+                        let mut chunk = String::new();
+                        for slot in &slots {
+                            let (rendered, _) = Template::render_suspense_chunk(
+                                slot,
+                                result.as_ref().map_err(String::as_str),
+                                &root_data,
+                                &project.components,
+                                &project.base,
+                            );
+                            let _ = write!(
+                                chunk,
+                                "<template id=\"rc-{}\">{rendered}</template><script>$R({})</script>",
+                                slot.id, slot.id
+                            );
+                        }
+                        if tx.send(Bytes::from(chunk)).is_err() {
+                            join_set.abort_all();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            if !closing_tail.is_empty() {
+                let _ = tx.send(Bytes::from(closing_tail));
+            }
+        });
+
+        let mut builder = Response::builder()
+            .status(status)
+            .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+            .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+        if !extra_headers.contains_key(header::CACHE_CONTROL) {
+            extra_headers.insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-store"),
+            );
+        }
+        if let Some(headers_mut) = builder.headers_mut() {
+            for (k, v) in extra_headers {
+                if let Some(name) = k {
+                    headers_mut.append(name, v);
+                }
+            }
+        }
+        builder
+            .body(RibBody::stream(rx))
+            .expect("valid streaming response")
+    }
+
+    fn error_response(
+        &self,
+        err: RibError,
+        path: &str,
+        query: Map<String, Value>,
+        head: bool,
+    ) -> Response<RibBody> {
+        match err {
+            RibError::NotFound => {
+                let (_, html) = self.render_not_found_for(path, query, false);
+                html_response(StatusCode::NOT_FOUND, html, HeaderMap::new(), head)
+            }
+            RibError::Redirect(status, location) => {
+                redirect_response(status, &location, HeaderMap::new())
+            }
+            RibError::Status(status, message) => plain_response(status, &message, head),
+            RibError::Internal(message) => {
+                plain_response(StatusCode::INTERNAL_SERVER_ERROR, &message, head)
+            }
+        }
     }
 
     fn render_with(
@@ -315,6 +675,15 @@ impl Project {
                 self.document(Some(&self.pages[index]), data, path, params, query),
             );
         }
+        self.render_not_found_for(path, query, static_build)
+    }
+
+    fn render_not_found_for(
+        &self,
+        path: &str,
+        query: Map<String, Value>,
+        static_build: bool,
+    ) -> (u16, String) {
         let mut data = self
             .not_found
             .as_ref()
@@ -327,14 +696,34 @@ impl Project {
         )
     }
 
-    fn document(
+    fn prepare_stream_context(
         &self,
-        page: Option<&Page>,
+        page: &Page,
         mut data: Map<String, Value>,
         path: &str,
         params: Map<String, Value>,
         query: Map<String, Value>,
-    ) -> String {
+        deferred_keys: &BTreeSet<String>,
+    ) -> (Value, rib_core::render::StreamShell) {
+        self.populate_default_context(&mut data, path, params, query);
+        let context = Value::Object(data);
+        let shell = page.template.render_stream_shell(
+            &context,
+            &self.components,
+            &self.base,
+            None,
+            deferred_keys,
+        );
+        (context, shell)
+    }
+
+    fn populate_default_context(
+        &self,
+        data: &mut Map<String, Value>,
+        path: &str,
+        params: Map<String, Value>,
+        query: Map<String, Value>,
+    ) {
         data.entry("title")
             .or_insert_with(|| self.config.title.clone().into());
         data.entry("description")
@@ -347,33 +736,49 @@ impl Project {
             "has_scoped_css".into(),
             self.assets.contains_key("/_rib/scoped.css").into(),
         );
+    }
+
+    fn document(
+        &self,
+        page: Option<&Page>,
+        mut data: Map<String, Value>,
+        path: &str,
+        params: Map<String, Value>,
+        query: Map<String, Value>,
+    ) -> String {
+        self.populate_default_context(&mut data, path, params, query);
         let context = Value::Object(data);
-        let mut body = String::with_capacity(1024);
-        let mut has_islands = if let Some(page) = page {
+        let cap = page.map_or(256, |p| p.template.min_capacity().max(256));
+        let mut body = String::with_capacity(cap);
+        let has_islands = if let Some(page) = page {
             page.template
                 .render_tracked(&context, &self.components, &self.base, None, &mut body)
         } else {
             body.push_str("<main><h1>Page not found</h1></main>");
             false
         };
+        self.wrap_layout(&context, &body, has_islands)
+    }
+
+    fn wrap_layout(&self, context: &Value, body: &str, mut has_islands: bool) -> String {
         let mut document = String::with_capacity(body.len() + 512);
         document.push_str("<!doctype html>\n");
         if let Some(layout) = &self.layout {
             has_islands |= layout.render_tracked(
-                &context,
+                context,
                 &self.components,
                 &self.base,
-                Some(&body),
+                Some(body),
                 &mut document,
             );
         } else {
             // A project with an explicit layout owns its document head.
             let head = default_layout();
             has_islands |= head.render_tracked(
-                &context,
+                context,
                 &self.components,
                 &self.base,
-                Some(&body),
+                Some(body),
                 &mut document,
             );
         }
@@ -415,7 +820,14 @@ impl Project {
         let mut generated = BTreeSet::new();
         let mut count = 0;
         for (index, page) in self.pages.iter().enumerate() {
-            if page.dynamic || self.loaders.contains_key(&index) {
+            if page.dynamic
+                || self.loaders.contains_key(&index)
+                || self.async_loaders.contains_key(&index)
+                || matches!(
+                    page.template.render_mode,
+                    RenderMode::Dynamic | RenderMode::Stream
+                )
+            {
                 continue;
             }
             let (_, html) = self.render_with(&page.path, Map::new(), true);
@@ -450,23 +862,101 @@ impl Project {
     }
 
     fn render_not_found(&self, static_build: bool) -> (u16, String) {
-        let mut data = self
-            .not_found
-            .as_ref()
-            .map(|page| page.data.clone())
-            .unwrap_or_default();
-        data.insert("static_build".into(), static_build.into());
-        (
-            404,
-            self.document(
-                self.not_found.as_ref(),
-                data,
-                "/404",
-                Map::new(),
-                Map::new(),
-            ),
-        )
+        self.render_not_found_for("/404", Map::new(), static_build)
     }
+}
+
+fn verify_csrf_origin(headers: &HeaderMap) -> bool {
+    let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else {
+        return true;
+    };
+    let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    let origin_host = origin
+        .strip_prefix("https://")
+        .or_else(|| origin.strip_prefix("http://"))
+        .unwrap_or(origin)
+        .split('/')
+        .next()
+        .unwrap_or("");
+    origin_host.eq_ignore_ascii_case(host)
+}
+
+fn html_response(
+    status: StatusCode,
+    html: String,
+    mut extra_headers: HeaderMap,
+    head: bool,
+) -> Response<RibBody> {
+    let bytes = Bytes::from(html);
+    let mut builder = Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::CONTENT_LENGTH, bytes.len())
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    if !extra_headers.contains_key(header::CACHE_CONTROL) {
+        extra_headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    if let Some(headers_mut) = builder.headers_mut() {
+        for (k, v) in extra_headers {
+            if let Some(name) = k {
+                headers_mut.append(name, v);
+            }
+        }
+    }
+    builder
+        .body(if head {
+            RibBody::empty()
+        } else {
+            RibBody::full(bytes)
+        })
+        .expect("valid HTML response")
+}
+
+fn plain_response(status: StatusCode, text: &str, head: bool) -> Response<RibBody> {
+    let bytes = Bytes::copy_from_slice(text.as_bytes());
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        .header(header::CONTENT_LENGTH, bytes.len())
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .body(if head {
+            RibBody::empty()
+        } else {
+            RibBody::full(bytes)
+        })
+        .expect("valid plain response")
+}
+
+fn redirect_response(
+    status: StatusCode,
+    location: &str,
+    extra_headers: HeaderMap,
+) -> Response<RibBody> {
+    let mut builder = Response::builder()
+        .status(status)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    if let Ok(val) = HeaderValue::from_str(location) {
+        builder = builder.header(header::LOCATION, val);
+    }
+    if let Some(headers_mut) = builder.headers_mut() {
+        for (k, v) in extra_headers {
+            if let Some(name) = k {
+                headers_mut.append(name, v);
+            }
+        }
+    }
+    builder
+        .body(RibBody::empty())
+        .expect("valid redirect response")
+}
+
+fn method_not_allowed(head: bool) -> Response<RibBody> {
+    let mut resp = plain_response(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed", head);
+    resp.headers_mut()
+        .insert(header::ALLOW, HeaderValue::from_static("GET, HEAD"));
+    resp
 }
 
 fn normalize_base(value: &str) -> Result<String> {
