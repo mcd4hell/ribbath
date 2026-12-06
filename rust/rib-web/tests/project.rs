@@ -329,3 +329,240 @@ async fn asset_etags_are_deterministic_across_project_loads() {
     };
     assert_eq!(fetch_tag(one).await, fetch_tag(two).await);
 }
+
+#[tokio::test]
+async fn async_loaders_run_in_parallel_with_typed_state_cookies_and_errors() {
+    use std::sync::Arc;
+    use std::time::Duration;
+    use rib_web::{PageResponse, RibError, service};
+
+    struct FakeDb {
+        prefix: &'static str,
+    }
+
+    let root = fixture();
+    put(
+        root.path(),
+        "sayfalar/_duzen.rib",
+        "<html><body><nav>{nav_user}</nav><main><slot /></main></body></html>",
+    );
+    put(
+        root.path(),
+        "sayfalar/posts/[id].rib",
+        "<h1>{heading}</h1><p>{summary}</p>",
+    );
+
+    let project = Project::open(root.path(), "")
+        .unwrap()
+        .with_state(Arc::new(FakeDb { prefix: "DB" }))
+        .with_layout_loader(|ctx| async move {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            let user = ctx.cookie("session").unwrap_or("guest").to_owned();
+            Ok(PageResponse::empty().with_data("nav_user", user))
+        })
+        .with_async_loader("/posts/{id}", |ctx| async move {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            let id = ctx.param("id").unwrap_or_default().to_owned();
+            if id == "missing" {
+                return Err(RibError::not_found());
+            }
+            let db = ctx.state::<Arc<FakeDb>>().unwrap();
+            Ok(PageResponse::empty()
+                .with_data("heading", format!("{}:{id}", db.prefix))
+                .with_data("summary", ctx.query_param("q").unwrap_or("none"))
+                .with_cache_control("public, max-age=60")
+                .with_cookie("seen=1; Path=/"))
+        })
+        .unwrap();
+
+    // Serve directly through transport-agnostic Tower `RibService` (no Axum!)
+    let svc = service(project);
+    let resp = svc
+        .clone()
+        .oneshot(
+            Request::get("/posts/42?q=rust")
+                .header(header::COOKIE, "theme=dark; session=ada")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers()[header::CACHE_CONTROL], "public, max-age=60");
+    assert_eq!(resp.headers()[header::SET_COOKIE], "seen=1; Path=/");
+    let body = to_bytes(Body::new(resp.into_body()), 8192).await.unwrap();
+    let html = std::str::from_utf8(&body).unwrap();
+    assert!(html.contains("<nav>ada</nav>"), "{html}");
+    assert!(html.contains("<h1>DB:42</h1><p>rust</p>"), "{html}");
+
+    let not_found = svc
+        .oneshot(Request::get("/posts/missing").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(not_found.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn streaming_ssr_flushes_shell_immediately_and_streams_out_of_order_chunks() {
+    use std::future::poll_fn;
+    use std::pin::pin;
+    use std::time::Duration;
+    use http_body::Body as HttpBody;
+    use rib_web::{PageResponse, service};
+
+    let root = fixture();
+    put(
+        root.path(),
+        "sayfalar/stream.rib",
+        r#"@render = "stream"
+<h1>{title}</h1>
+{#await slow}<p>Loading slow...</p>{:then v}<p class="slow">{v}</p>{/await}
+{#await fast}<p>Loading fast...</p>{:then v}<p class="fast">{v}</p>{/await}
+{#await broken}<p>Loading broken...</p>{:then v}<p>{v}</p>{:catch err}<p class="err">{err.message}</p>{/await}"#,
+    );
+
+    let project = Project::open(root.path(), "")
+        .unwrap()
+        .with_async_loader("/stream", |_ctx| async move {
+            Ok(PageResponse::empty()
+                .with_data("title", "Streaming SSR")
+                .defer("slow", async {
+                    tokio::time::sleep(Duration::from_millis(60)).await;
+                    Ok(Value::String("slow-done".into()))
+                })
+                .defer("fast", async {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                    Ok(Value::String("fast-done".into()))
+                })
+                .defer("broken", async {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    Err("upstream timeout".into())
+                }))
+        })
+        .unwrap();
+
+    let resp = service(project)
+        .oneshot(Request::get("/stream").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    // Chunked streaming omits Content-Length so shell flushes immediately.
+    assert!(!resp.headers().contains_key(header::CONTENT_LENGTH));
+
+    let mut body = pin!(resp.into_body());
+    let mut chunks = Vec::new();
+    while let Some(frame) = poll_fn(|cx| body.as_mut().poll_frame(cx)).await {
+        let data = frame.unwrap().into_data().unwrap();
+        chunks.push(String::from_utf8(data.to_vec()).unwrap());
+    }
+
+    assert!(chunks.len() >= 4, "expected shell + deferred chunks, got {chunks:?}");
+    assert!(chunks[0].contains("<h1>Streaming SSR</h1>"));
+    assert!(chunks[0].contains("id=\"rp-0\""));
+    assert!(chunks[0].contains("function $R(i)"));
+
+    let full = chunks.join("");
+    let fast_pos = full.find("fast-done").expect("fast chunk missing");
+    let slow_pos = full.find("slow-done").expect("slow chunk missing");
+    assert!(fast_pos < slow_pos, "fast chunk must stream before slow chunk:\n{full}");
+    assert!(full.contains("upstream timeout"), "catch branch missing:\n{full}");
+    assert!(full.ends_with("</body></html>"), "closing tags missing:\n{full}");
+}
+
+#[tokio::test]
+async fn post_server_actions_enforce_csrf_and_support_422_and_303_prg() {
+    use rib_web::{PageResponse, service};
+
+    let root = fixture();
+    put(
+        root.path(),
+        "sayfalar/contact.rib",
+        r#"<h1>Contact</h1>{#if error}<p class="error">{error}</p>{/if}"#,
+    );
+
+    let project = Project::open(root.path(), "")
+        .unwrap()
+        .with_action("/contact", |ctx| async move {
+            let fields = ctx.form_fields();
+            let name = fields
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_owned();
+            if name.is_empty() {
+                return Ok(PageResponse::empty()
+                    .with_status(StatusCode::UNPROCESSABLE_ENTITY)
+                    .with_data("error", "Name is required"));
+            }
+            Ok(PageResponse::redirect("/thanks").with_cookie("submitted=1; Path=/"))
+        })
+        .unwrap();
+
+    let svc = service(project);
+
+    // Cross-site POST rejected by CSRF Origin check.
+    let csrf = svc
+        .clone()
+        .oneshot(
+            Request::post("/contact")
+                .header(header::HOST, "app.local")
+                .header(header::ORIGIN, "https://evil.example")
+                .body(Body::from("name=Ada"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(csrf.status(), StatusCode::FORBIDDEN);
+
+    // Invalid form re-renders with 422 Unprocessable Entity.
+    let invalid = svc
+        .clone()
+        .oneshot(
+            Request::post("/contact")
+                .header(header::HOST, "app.local")
+                .header(header::ORIGIN, "https://app.local")
+                .body(Body::from("name=   "))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(invalid.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = to_bytes(Body::new(invalid.into_body()), 4096).await.unwrap();
+    assert!(std::str::from_utf8(&body).unwrap().contains("Name is required"));
+
+    // Valid form returns 303 See Other with cookie.
+    let ok = svc
+        .oneshot(
+            Request::post("/contact")
+                .header(header::HOST, "app.local")
+                .header(header::ORIGIN, "https://app.local")
+                .body(Body::from("name=Ada"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ok.status(), StatusCode::SEE_OTHER);
+    assert_eq!(ok.headers()[header::LOCATION], "/thanks");
+    assert_eq!(ok.headers()[header::SET_COOKIE], "submitted=1; Path=/");
+}
+
+#[test]
+fn aot_codegen_generates_typed_routes_and_zero_json_pages() {
+    let root = fixture();
+    put(
+        root.path(),
+        "sayfalar/pricing.rib",
+        r#"@props { plan: String, seats: i64 }
+{@const total = seats * 10}
+<section><h1>{plan | upper}</h1><p>{total}</p></section>
+<style>section { padding: 1rem; }</style>"#,
+    );
+    let generated = rib_core::codegen::compile_project_to_rust(root.path()).unwrap();
+    assert!(generated.contains("pub enum Route"), "{generated}");
+    assert!(generated.contains("PostsId { id: String }"), "{generated}");
+    assert!(generated.contains("pub struct PricingPage"), "{generated}");
+    assert!(generated.contains("pub seats: i64,"), "{generated}");
+    assert!(generated.contains("pub const SCOPED_CSS: &'static str"), "{generated}");
+    assert!(!generated.contains("serde_json"), "AOT output must not use serde_json");
+}

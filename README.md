@@ -62,8 +62,8 @@ Open [the JavaScript demo locally](http://localhost:3000/) or [try the hosted ex
 
 ## How it works
 
-- **Compiler.** The Rust parser and CSS scoper lower `.rib` templates to render instructions. Static HTML is assembled at compile time. Requests evaluate expressions, conditions, loops, components and slots.
-- **Router.** File-based routes support static pages, dynamic parameters, catch-all parameters and a custom 404. Rust applications can add data loaders and Axum API handlers.
+- **Compiler & AOT Codegen.** The Rust parser, Pratt expression compiler, SWAR 8-byte HTML escaper, and CSS scoper compile `.rib` templates into optimized IR for instant dev reload or **Ahead-of-Time (AOT) zero-JSON typed Rust code** (`rib codegen`) with compile-time `Route` enums and per-route scoped CSS.
+- **Async Runtime & Streaming SSR.** Standalone servers run directly on **Hyper 1.x + Tokio** via a transport-agnostic `tower_service::Service` (`RibService`), with an optional Axum adapter (`app(project)`). Supports typed shared state (`with_state`), parallel layout + page async loaders (`with_async_loader` / `with_layout_loader`), Out-of-Order Streaming SSR (`{#await}` + `PageResponse::defer` with cancellation-on-disconnect), and CSRF-checked `POST` server actions (`with_action`).
 - **Browser runtime.** Rust compiles local state and its bindings into a compact program. WebAssembly updates the affected DOM nodes. The shared motion engine handles page transitions and component reveals with configurable effects, timing, and reduced-motion support.
 - **Development.** The Rust CLI recompiles changed projects in the background and serves the latest valid snapshot.
 - **darkrib.** The HTML component kit combines browser-native controls, local reactive state, responsive examples, and a shared theme.
@@ -143,8 +143,9 @@ Read `trials` in the JSON output to see individual runs. For each trial, p95 is 
 
 | Capability | Rust framework | JavaScript CLI |
 | --- | --- | --- |
+| Template compiler | Full Pratt expressions, pipes, `{@const}`, named slots, SWAR escaping, and AOT zero-JSON Rust codegen (`rib codegen`) | JavaScript compiler |
+| Server data & streaming | Async loaders, parallel layout fan-out, typed state, CSRF-checked `POST` actions, and Out-of-Order Streaming `{#await}` directly on Hyper 1.x / Tower (plus Axum adapter) | Node HTTP + `{#await}` blocks |
 | Local interactivity | Integer state, button actions, and bindings for text, disabled state, visibility, and disclosure | JavaScript state and general-purpose client expressions |
-| Async template blocks | Unavailable | `{#await}` blocks |
 | Motion | Built-in enter and exit effects | Enter and exit transitions, keyed-list motion, and custom JavaScript keyframes |
 
 See the [native motion guide](docs/native.md#component-motion) and the [JavaScript guide](docs/legacy-framework.md) for examples.

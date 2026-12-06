@@ -4,9 +4,10 @@ Run the CLI from the Cargo workspace with `cargo run --locked -p rib-web -- <com
 
 | Command | Behavior |
 | --- | --- |
-| `rib dev native-demo` | Watch project files and swap in a complete, successfully recompiled snapshot. Reload the browser to view changes. |
+| `rib dev native-demo` | Watch project files and swap in a complete, successfully recompiled snapshot on Hyper 1.x. Reload the browser to view changes. |
 | `rib check native-demo` | Check route conflicts, template syntax, component references and cycles. |
-| `rib start native-demo --listen 127.0.0.1:3100` | Compile once at startup and render requests with the same set of templates. |
+| `rib codegen native-demo --out src/generated_views.rs` | Compile `.rib` pages and components AOT into zero-JSON typed native Rust source code (`Route` enum, per-route CSS, SWAR escaping). |
+| `rib start native-demo --listen 127.0.0.1:3100` | Compile once at startup and serve directly on Hyper 1.x + Tokio. |
 | `rib build native-demo --base /ribbath` | Export static routes and assets with prefixed local URLs. |
 
 ## Project structure
@@ -46,9 +47,11 @@ Use `title`, `description`, and `lang` in `rib.toml`. A JSON file next to a page
 <Button href="/notes">Browse entries</Button>
 ```
 
-Expressions support paths, scalar JSON literals and negation. Components use PascalCase file names. Properties retain their JSON types when passed as individual expressions. HTML text and attributes are escaped, while style blocks are scoped to the template and collected in `/_rib/scoped.css`.
+Expressions support paths, bracket indexing, scalar/array literals, unary ops (`!`, `-`), arithmetic (`+`, `-`, `*`, `/`, `%`), comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`), boolean logic (`&&`, `||`), null coalescing (`??`), ternary conditionals (`a ? b : c`), `{@const}` local bindings, named slots (`<slot name="header" />` / `<div slot="header">`), `{#await}` streaming suspense blocks, and compile-time validated pure pipe filters (`upper`, `lower`, `trim`, `len`, `empty`, `abs`, `round`, `json`, `default`, `truncate`, `join`).
 
-Script blocks, async template blocks, and general-purpose client bindings use the [legacy JavaScript toolchain](legacy-framework.md).
+Optional `@props { field: RustType, ... }` and `@render = "static" | "dynamic" | "stream"` directives enable zero-JSON Ahead-of-Time (AOT) Rust code generation via `rib codegen` or `rib_core::codegen::compile_project_to_rust`. HTML text and attributes are escaped via an 8-byte SWAR fast-path escaper, while style blocks are scoped to the template and collected in `/_rib/scoped.css` (or per-route tree-shaken in AOT codegen).
+
+JavaScript `<script>` blocks, general-purpose client expressions, and keyed-list JS motion remain available through the [legacy JavaScript toolchain](legacy-framework.md).
 
 ## Reactive controls
 
@@ -102,20 +105,43 @@ The router loads the destination HTML, replaces the outlet, updates page metadat
 
 Add `motion:enter` to the outlet to play an effect after a client-routed page commits. The darkrib demo uses a 155 ms fade. The initial server-rendered page appears immediately. You can also style the client-routed outlet via `[data-rib-arrived]`. Use the same shared layout across client-routed pages so the header and theme controls persist. The native server and static export both support a base prefix.
 
-## Rust data loaders
+## Async data loaders, Streaming SSR, and Server Actions
 
 ```rust
-use rib_web::{Project, app};
-use serde_json::Map;
+use std::sync::Arc;
+use rib_web::{PageResponse, Project, RibError, serve, service};
+use serde_json::Value;
 
 let project = Project::open("native-demo", "")?
-    .with_loader("/patterns/{name}", |params, _query| {
-        Map::from_iter([("selected".into(), params["name"].clone())])
+    .with_state(Arc::new(db_pool))
+    .with_layout_loader(|ctx| async move {
+        let user = ctx.cookie("session").unwrap_or("guest").to_owned();
+        Ok(PageResponse::empty().with_data("current_user", user))
+    })
+    .with_async_loader("/posts/{id}", |ctx| async move {
+        let id = ctx.param("id").ok_or_else(RibError::not_found)?.to_owned();
+        Ok(PageResponse::empty()
+            .with_data("id", id.clone())
+            .with_cache_control("public, max-age=60")
+            .defer("comments", async move {
+                // Streams out-of-order into `{#await comments}` once ready
+                Ok(Value::Array(vec![]))
+            }))
+    })?
+    .with_action("/posts/{id}", |ctx| async move {
+        let fields = ctx.form_fields();
+        let _ = fields;
+        Ok(PageResponse::redirect("/posts/thanks"))
     })?;
-let router = app(project);
+
+// Standalone Hyper 1.x server (no Axum layer):
+serve(project, "127.0.0.1:3100".parse()?).await?;
 ```
 
-The loader receives decoded route parameters and query fields. It returns additional template data. The router is an Axum router, so an application can register Rust API handlers alongside pages. The CLI exposes `GET /api/health` with a JSON status.
+- **Parallel execution:** The root layout loader and matched route async loader execute concurrently via `tokio::join!`.
+- **Out-of-Order Streaming SSR:** Register deferred futures with `PageResponse::defer("key", async { ... })` and consume them in `{#await key}...{:then v}...{:catch err}...{/await}`. The initial shell flushes immediately; each chunk streams as soon as its future completes, and disconnecting aborts in-flight futures.
+- **Progressive `POST` Actions:** `with_action` verifies `Origin`/`Host` for CSRF protection, supports `422 Unprocessable Entity` validation re-renders, and `303 See Other` redirects.
+- **Transport-agnostic engine:** Use `serve(project, addr)` for direct Hyper 1.x serving, `service(project)` for a standard `tower_service::Service<http::Request<B>, Response = http::Response<RibBody>>`, or `app(project)` to merge into an existing `axum::Router`. Synchronous `with_loader` remains supported.
 
 ## Static output
 

@@ -1,3 +1,4 @@
+use std::fs;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -32,7 +33,14 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Serve the compiled route table and render pages on demand.
+    /// Compile `.rib` pages and components AOT into zero-JSON native Rust source code.
+    Codegen {
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Serve the compiled route table directly on Hyper 1.x and render pages on demand.
     #[command(visible_alias = "baslat")]
     Start {
         #[command(flatten)]
@@ -72,6 +80,22 @@ fn run(command: Command) -> Result<(), String> {
                 project.build(&output)?,
                 output.display()
             );
+        }
+        Command::Codegen { project, out } => {
+            let generated = rib_core::codegen::compile_project_to_rust(&project)?;
+            if let Some(target) = out {
+                if let Some(parent) = target.parent() {
+                    if !parent.as_os_str().is_empty() {
+                        fs::create_dir_all(parent)
+                            .map_err(|e| format!("{}: {e}", parent.display()))?;
+                    }
+                }
+                fs::write(&target, &generated)
+                    .map_err(|e| format!("{}: {e}", target.display()))?;
+                println!("AOT Rust module written → {}", target.display());
+            } else {
+                print!("{generated}");
+            }
         }
         Command::Start { location, listen } => {
             let project = Project::open(location.project, &location.base)?;

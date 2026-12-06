@@ -72,9 +72,9 @@ Geliştirme sunucusunda bu geçiş `Arc<RwLock<Arc<Project>>>` ile yapılır. Bi
 
 | Parça | Görevi |
 | --- | --- |
-| [rib-core](rust/rib-core/src/render.rs) | Şablonu ayrıştırır, bileşenleri ve CSS kapsamını işler, sunucuda yürütülecek talimatları üretir. |
+| [rib-core](rust/rib-core/src/render.rs) | Şablonu ayrıştırır, Pratt ifade derleyicisi, named slots, `{@const}`, `{#await}` streaming sınırları, SWAR 8-bayt HTML kaçışı, CSS kapsamı ve sıfır-JSON AOT Rust kod üreticisi (`rib codegen`) sağlar. |
 | [rib-state](rust/rib-state/src/lib.rs) ve [rib-browser](rust/rib-browser/src/lib.rs) | Yerel durum ve eylem modelini tanımlar, tarayıcıda HTML öğelerini günceller. İsteğe bağlı gezinme modülü yeni sayfanın HTML’ini alıp sayfa içeriğini değiştirir. |
-| [rib-web](rust/rib-web/src/project.rs) | Proje dosyalarını, rotaları, Axum sunucusunu ve statik dışa aktarımı bir araya getirir. |
+| [rib-web](rust/rib-web/src/project.rs) | Doğrudan **Hyper 1.x + `tower_service::Service`** motoru (opsiyonel Axum adaptörü ile), paralel async veri yükleyiciler, Out-of-Order Streaming SSR, CSRF korumalı `POST` action’lar ve statik dışa aktarım. |
 | [darkrib](DESIGN.md) | Formlar, düğmeler ve açık/koyu tema gibi ortak arayüz parçalarını sağlar. Canlı demo bunların çalışan örneklerini içerir. |
 | [JavaScript araçları](docs/legacy-framework.md) | npm’deki CLI, derleyici ve çalışma zamanı. Genel JavaScript ifadeleri, asenkron şablon blokları ve anahtarlı liste animasyonları bu araçlarda bulunur. |
 
