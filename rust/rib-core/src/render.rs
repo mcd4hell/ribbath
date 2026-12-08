@@ -306,6 +306,21 @@ fn blank_preserving_newlines(slice: &str, out: &mut String) {
 
 impl Template {
     pub fn compile(name: &str, source: &str) -> Result<Self, String> {
+        // Keep Markdown output literal: braces in prose and code fences are content.
+        if name.ends_with(".md") {
+            let html = markdown::to_html(source);
+            return Ok(Self {
+                min_capacity: html.len(),
+                ops: vec![Op::Static(html)],
+                css: String::new(),
+                references: BTreeSet::new(),
+                needs_browser: false,
+                needs_motion: false,
+                props: Vec::new(),
+                render_mode: RenderMode::Auto,
+                has_await: false,
+            });
+        }
         let directives = extract_header_directives(name, source)?;
         let split = split_source(&directives.cleaned_source);
         if !split.script.trim().is_empty() || !split.server_script.trim().is_empty() {

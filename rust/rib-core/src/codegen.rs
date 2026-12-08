@@ -82,7 +82,7 @@ pub fn compile_project_to_rust(root: impl AsRef<Path>) -> Result<String, String>
     let page_dir = pick_dir(root, "pages", "sayfalar")?;
 
     let mut components = Components::new();
-    for file in collect_rib_files(&comp_dir)? {
+    for file in collect_templates(&comp_dir, &["rib"])? {
         let name = file
             .file_stem()
             .and_then(|s| s.to_str())
@@ -103,12 +103,14 @@ pub fn compile_project_to_rust(root: impl AsRef<Path>) -> Result<String, String>
     }
 
     let mut pages = Vec::new();
-    for file in collect_rib_files(&page_dir)? {
+    let mut routes = BTreeSet::new();
+    for file in collect_templates(&page_dir, &["rib", "md"])? {
         let relative = file.strip_prefix(&page_dir).map_err(|e| e.to_string())?;
         if relative
             .components()
             .any(|c| c.as_os_str().to_string_lossy().starts_with('_'))
             || relative == Path::new("404.rib")
+            || relative == Path::new("404.md")
         {
             continue;
         }
@@ -121,6 +123,9 @@ pub fn compile_project_to_rust(root: impl AsRef<Path>) -> Result<String, String>
             }
         }
         let (route, variant, params) = route_metadata(relative)?;
+        if !routes.insert(route.clone()) {
+            return Err(format!("{rel}: duplicate route {route}"));
+        }
         let struct_name = format!("{variant}Page");
         pages.push(PageEntry {
             route,
@@ -887,8 +892,8 @@ fn pick_dir(root: &Path, canonical: &str, legacy: &str) -> Result<PathBuf, Strin
     }
 }
 
-fn collect_rib_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+fn collect_templates(dir: &Path, extensions: &[&str]) -> Result<Vec<PathBuf>, String> {
+    fn walk(dir: &Path, extensions: &[&str], out: &mut Vec<PathBuf>) -> Result<(), String> {
         let entries = match fs::read_dir(dir) {
             Ok(e) => e,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -901,13 +906,13 @@ fn collect_rib_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
             }
             let ft = entry.file_type().map_err(|e| e.to_string())?;
             if ft.is_dir() {
-                walk(&entry.path(), out)?;
+                walk(&entry.path(), extensions, out)?;
             } else if ft.is_file()
                 && entry
                     .path()
                     .extension()
                     .and_then(|e| e.to_str())
-                    == Some("rib")
+                    .is_some_and(|ext| extensions.contains(&ext))
             {
                 out.push(entry.path());
             }
@@ -915,7 +920,7 @@ fn collect_rib_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
         Ok(())
     }
     let mut out = Vec::new();
-    walk(dir, &mut out)?;
+    walk(dir, extensions, &mut out)?;
     out.sort();
     Ok(out)
 }

@@ -115,7 +115,7 @@ impl Project {
         let mut layout = None;
         let mut not_found = None;
         for path in files(&page_dir)? {
-            if extension(&path) != "rib" {
+            if !matches!(extension(&path), "rib" | "md") {
                 continue;
             }
             let relative = path.strip_prefix(&page_dir).map_err(|e| e.to_string())?;
@@ -144,7 +144,10 @@ impl Project {
                     })
                 },
             )?;
-            if relative == Path::new("404.rib") {
+            if relative == Path::new("404.rib") || relative == Path::new("404.md") {
+                if not_found.is_some() {
+                    return Err(format!("{}: duplicate 404 page", path.display()));
+                }
                 not_found = Some(Page {
                     path: String::new(),
                     template: page_template,

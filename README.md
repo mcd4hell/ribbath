@@ -6,6 +6,20 @@ Ribbath is a Rust-native web framework for file-based routing, server-rendered `
 
 Choose the **Rust framework** to use the native renderer from this repository. Install **`ribbath` from npm** for the JavaScript CLI and its starter project.
 
+The native framework accepts two page formats. Use **Markdown** for guides, posts, and documentation, or **`.rib`** for components, bindings, and request data. The Markdown examples below use the Rust CLI. The published JavaScript CLI (`ribbath@0.2.0`) supports `.rib` pages.
+
+## Publish a Markdown page
+
+Add `pages/notes/first-post.md` to a native project:
+
+```markdown
+# First post
+
+Ribbath turns this paragraph into HTML. It supports **emphasis**, links, lists, and fenced code.
+```
+
+Open `/notes/first-post` in the development server. A static build writes `notes/first-post/index.html` under the output directory. CommonMark is rendered when the project loads, and the page uses the site's layout. Braces in prose or code stay literal. Use relative links to keep documents portable under a deployment prefix. [Example Markdown source](native-demo/pages/guide/markdown.md)
+
 [Run locally](#run-locally) · [Trace a request](#trace-a-request) · [Follow a click](#follow-a-click) · [Read the benchmarks](#request-time-ssr-benchmark) · [Explore the source](#explore-the-source)
 
 ### Compiler example
@@ -112,9 +126,20 @@ The development server holds a reference to the most recent successfully compile
 
 The native router can keep the header, theme controls, and layout mounted across pages. Enable `browser_navigation` in `rib.toml`, mark a link with `data-rib-link`, and wrap the replaceable part of the layout in `data-rib-outlet`. Following that link fetches the destination HTML, replaces the outlet, and updates the page metadata. Back navigation restores the scroll position. A failed fetch or a missing outlet falls back to loading the destination document. [Navigation guide](docs/native.md#page-navigation)
 
+### Choose a native rendering path
+
+| Goal | Entry point | Result |
+| --- | --- | --- |
+| Generate typed Rust views | `cargo run --locked -p rib-web -- codegen native-demo --out generated_views.rs` | A Rust module with route variants and render functions for use in an application. |
+| Load data before rendering | Register `with_async_loader` or `with_layout_loader` | Loaders provide data to the template. Layout and page loaders can run concurrently. |
+| Send the page before slow data is ready | Return deferred work with `PageResponse::defer` and use a native `{#await}` block | The server sends an HTML shell, followed by completed fragments. |
+| Handle a form submission | Register a POST handler with `with_action` | The native service dispatches the action with CSRF checks. |
+
+The standalone server runs on Hyper and Tokio. For integration into another Rust application, use the Tower service or mount the Axum adapter. [Native API examples](docs/native.md)
+
 ## Request-time SSR benchmark
 
-In the latest local benchmark rendering the same dynamic item page and five list rows, **Ribbath served 2,517 requests/s** and **Next.js 16.5.0 served 546 requests/s**. The median p95 was **14.78 ms** and **24.76 ms**, respectively.
+In the recorded benchmark of the earlier native renderer, both servers rendered the same dynamic item page and five list rows. **Ribbath served 2,517 requests/s** and **Next.js 16.5.0 served 546 requests/s**. The median p95 was **14.78 ms** and **24.76 ms**, respectively. These measurements predate the v2 engine and Markdown support.
 
 Each trial used eight concurrent clients and 1,200 measured requests after 160 warm-up requests. The charts show all five trials on the same Ryzen 5 5600 machine. Ribbath's throughput ranged from 1,089 to 3,106 requests/s across those runs.
 
@@ -143,6 +168,7 @@ Read `trials` in the JSON output to see individual runs. For each trial, p95 is 
 
 | Capability | Rust framework | JavaScript CLI |
 | --- | --- | --- |
+| Page files | `.rib` templates and CommonMark `.md` pages | `.rib` templates |
 | Template compiler | Full Pratt expressions, pipes, `{@const}`, named slots, SWAR escaping, and AOT zero-JSON Rust codegen (`rib codegen`) | JavaScript compiler |
 | Server data & streaming | Async loaders, parallel layout fan-out, typed state, CSRF-checked `POST` actions, and Out-of-Order Streaming `{#await}` directly on Hyper 1.x / Tower (plus Axum adapter) | Node HTTP + `{#await}` blocks |
 | Local interactivity | Integer state, button actions, and bindings for text, disabled state, visibility, and disclosure | JavaScript state and general-purpose client expressions |

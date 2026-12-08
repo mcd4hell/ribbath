@@ -6,6 +6,8 @@ Ribbath, web sitesi yapmak için geliştirdiğim açık kaynaklı bir araç. Say
 
 ## Kurmadan dene
 
+Rust sürümünde `pages/notlar/ilk-yazi.md` dosyasına `# İlk yazım` yazarsan sayfan `/notlar/ilk-yazi` adresinde açılır. CommonMark başlıkları, listeler, bağlantılar ve kod blokları proje yüklenirken HTML’e çevrilir. Statik dışa aktarım ve sitenin düzen şablonu bu sayfalarda da çalışır. npm’deki `ribbath@0.2.0` ise JavaScript CLI’ıdır ve sayfa formatı `.rib`’dir. [Çalışan örneğin kaynağı](native-demo/pages/guide/markdown.md)
+
 [Canlı demoda Etkileşimli Kontroller bölümünü aç](https://mcd4hell.github.io/ribbath/native/ui/#reactivity). **Workers** yanındaki **+** düğmesine bir kez bas. Çalışan sayısı 2’den 3’e, toplam görev sayısı da 8’den 12’ye çıkar. Sayfa yenilenmeden iki sayı güncellenir.
 
 ![Ribbath’ın darkrib bileşen demosundan bir ekran görüntüsü](https://raw.githubusercontent.com/mcd4hell/ribbath/main/docs/screens/native-kit-light.png)
@@ -37,7 +39,7 @@ Yerel Rust demosunda `/patterns/build?name=Ada` adresini açtığında sonuç sa
 
 ```mermaid
 flowchart TD
-    A["GET /patterns/build?name=Ada"] --> B["Axum isteği Ribbath yönlendiricisine verir"]
+    A["GET /patterns/build?name=Ada"] --> B["Hyper sunucusu isteği Ribbath servisine verir"]
     B --> C["pages/patterns/[name].rib eşleşir"]
     C --> D["params.name = build · query.name = Ada"]
     D --> E["Derlenmiş şablon verileri okuyup HTML yazar"]

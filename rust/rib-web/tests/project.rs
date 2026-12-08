@@ -36,6 +36,28 @@ fn fixture() -> tempfile::TempDir {
 }
 
 #[tokio::test]
+async fn markdown_pages_share_the_router_layout_export_and_codegen() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    put(dir, "pages/_layout.rib", "<main><slot /></main>");
+    put(dir, "pages/notes/index.md", "# Field notes\n\n**Hello** `{params.id}`");
+    let project = Project::open(dir, "/docs").unwrap();
+    let output = dir.join("dist");
+    project.build(&output).unwrap();
+    let expected = "<main><h1>Field notes</h1>\n<p><strong>Hello</strong> <code>{params.id}</code></p></main>";
+    assert!(fs::read_to_string(output.join("notes/index.html")).unwrap().contains(expected));
+    let response = app(project).oneshot(Request::get("/docs/notes").body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    assert!(std::str::from_utf8(&bytes).unwrap().contains(expected));
+    let module = rib_core::codegen::compile_project_to_rust(dir).unwrap();
+    assert!(module.contains("Field notes"));
+    put(dir, "pages/notes/index.rib", "<p>Conflict</p>");
+    assert!(Project::open(dir, "").is_err());
+    assert!(rib_core::codegen::compile_project_to_rust(dir).is_err());
+}
+
+#[tokio::test]
 async fn native_http_serves_assets_rendered_pages_and_loader_data() {
     let root = fixture();
     let project = Project::open(root.path(), "/rib")
